@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EPOSS360 Projektfragen</title>
+    <link rel="stylesheet" href="/static/css/base.css" />
+    <link rel="stylesheet" href="/static/css/layout.css" />
+    <link rel="stylesheet" href="/static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/responsive.css" />
+  </head>
+  <body>
+    <div class="saas-app">
+      <aside class="saas-sidebar">
+        <div class="saas-logo">
+          <img src="/static/logo/eposs360.svg" alt="EPOSS360" />
+        </div>
+        <nav class="saas-nav">
+          <a href="/admin/dashboard">Dashboard</a>
+          <a href="/admin/catalog">Leistungskatalog</a>
+          <a href="/admin/intent">Intent Trainer</a>
+          <a href="/admin/questions" class="active">Projektfragen</a>
+        </nav>
+      </aside>
+
+      <main class="saas-main">
+        <header class="saas-topbar">
+          <div>
+            <h1>Projektfragen</h1>
+            <p>Projektanalyse präzisieren</p>
+          </div>
+        </header>
+
+        <section class="saas-content">
+          <section class="intent-editor">
+            <h2>Neue Frage</h2>
+            <form method="POST" action="/admin/questions/add" class="intent-form">
+              <input name="project_key" placeholder="Projekt (website_project)" required />
+              <input name="industry_key" placeholder="Branche (general)" value="general" />
+              <input name="question_key" placeholder="Key (page_count)" required />
+              <input name="question" placeholder="Frage" required />
+              <input name="explanation" placeholder="Erklärung" />
+              <select name="answer_type">
+                <option value="select">Dropdown</option>
+                <option value="radio">Radio</option>
+                <option value="checkbox">Checkbox</option>
+                <option value="text">Text</option>
+              </select>
+              <input name="options" placeholder="Option1|Option2|Option3" />
+              <input name="position" type="number" value="10" />
+              <label><input type="checkbox" name="required" /> Pflicht</label>
+              <button class="btn-small" type="submit">Speichern</button>
+            </form>
+          </section>
+
+          <section class="intent-table">
+            <h2>Fragen</h2>
+            <table>
+              <thead>
+                <tr>
+                  <th>Projekt</th>
+                  <th>Branche</th>
+                  <th>Frage</th>
+                  <th>Typ</th>
+                  <th>Pos</th>
+                  <th></th>
+                </tr>
+              </thead>
+              <tbody>
+                {% for q in questions %}
+                <tr>
+                  <td>{{ q.project_key }}</td>
+                  <td>{{ q.industry_key }}</td>
+                  <td>{{ q.question }}</td>
+                  <td><span class="intent-badge">{{ q.answer_type }}</span></td>
+                  <td>{{ q.position }}</td>
+                  <td>
+                    <form method="POST" action="/admin/questions/delete">
+                      <input type="hidden" name="id" value="{{ q.id }}" />
+                      <button class="delete-icon" type="submit">🗑</button>
+                    </form>
+                  </td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

@@ -1,0 +1,22 @@
+{% extends "admin.html" %}
+
+{% block content %}
+
+<h2>Neuen Lead erfassen</h2>
+
+<form method="post" action="/leads">
+
+<label>Name</label>
+<input type="text" name="name">
+
+<label>Email</label>
+<input type="text" name="email">
+
+<label>Nachricht</label>
+<textarea name="message"></textarea>
+
+<button type="submit">Lead speichern</button>
+
+</form>
+
+{% endblock %}

@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>EPOSS360 KI Panel</title>
+
+    <link rel="stylesheet" href="/static/css/base.css" />
+    <link rel="stylesheet" href="/static/css/layout.css" />
+    <link rel="stylesheet" href="/static/css/pipeline.css" />
+    <link rel="stylesheet" href="/static/css/components.css" />
+    <link rel="stylesheet" href="/static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/responsive.css" />
+  </head>
+
+  <body>
+    <div class="app">
+      <!-- Sidebar -->
+
+      <aside class="sidebar">
+        <div class="logo">
+          <img src="/static/logo/eposs360.svg" alt="EPOSS360" />
+        </div>
+
+        <nav class="nav">
+          <a href="/frontend/dashboard.html">Dashboard</a>
+          <a href="/admin/catalog">Leistungskatalog</a>
+          <a href="/admin/ai" class="active">KI Panel</a>
+          <a href="/frontend/admin.html">Admin</a>
+        </nav>
+      </aside>
+
+      <!-- MAIN -->
+
+      <main class="main">
+        <header class="topbar">
+          <h1>KI Steuerzentrale</h1>
+          <p>Hier wird die Angebots-KI von EPOSS360 gesteuert.</p>
+        </header>
+
+        <!-- KI Test -->
+
+        <section class="admin-section">
+          <h2>KI testen</h2>
+
+          <div class="ai-test-box">
+            <textarea id="aiInput" placeholder="Lead Anfrage eingeben..." style="width: 100%; height: 120px"></textarea>
+
+            <button class="btn-primary" onclick="runAI()">Angebot generieren</button>
+          </div>
+        </section>
+
+        <!-- KI Ergebnis -->
+
+        <section class="admin-section">
+          <h2>KI Ergebnis</h2>
+
+          <pre id="aiResult" class="ai-result"></pre>
+        </section>
+      </main>
+    </div>
+
+    <script>
+      async function runAI() {
+        const text = document.getElementById('aiInput').value;
+
+        const response = await fetch('/ai/generate-offer?message=' + encodeURIComponent(text), {
+          method: 'POST'
+        });
+
+        const data = await response.json();
+
+        document.getElementById('aiResult').innerText = JSON.stringify(data, null, 2);
+      }
+    </script>
+  </body>
+</html>

@@ -1,0 +1,100 @@
+<!-- @format -->
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>EPOSS360 Admin</title>
+
+    <link rel="stylesheet" href="/static/css/base.css" />
+    <link rel="stylesheet" href="/static/css/layout.css" />
+    <link rel="stylesheet" href="/static/css/pipeline.css" />
+    <link rel="stylesheet" href="/static/css/components.css" />
+    <link rel="stylesheet" href="/static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/responsive.css" />
+  </head>
+
+  <body>
+    <div class="app">
+      <!-- SIDEBAR -->
+
+      <aside class="sidebar">
+        <div class="logo">
+          <img src="/static/logo/eposs360.svg" alt="EPOSS360" />
+        </div>
+
+        <nav class="nav">
+          <a href="/frontend/dashboard.html">Dashboard</a>
+          <a href="/admin/catalog">Leistungskatalog</a>
+          <a href="/frontend/admin.html">Admin</a>
+          <a href="/frontend/lead-form.html">Lead Form</a>
+
+          <hr />
+
+          <a href="/admin/catalog">Leistungen</a>
+          <a href="/admin/prices">Preise</a>
+          <a href="/admin/projects">Projektstruktur</a>
+          <a href="/admin/checklists">Checklisten</a>
+          <a href="/admin/compliance">Compliance</a>
+
+          <hr />
+
+          <a href="/admin/marketplace">Industrie-Marktplatz</a>
+        </nav>
+      </aside>
+
+      <!-- MAIN AREA -->
+
+      <main class="main">
+        <header class="topbar">
+          <h1>EPOSS360 Admin</h1>
+        </header>
+
+        <section class="content">
+          {% block content %}
+
+          <h2>Willkommen im Adminbereich</h2>
+
+          <p>
+            Hier wird das Lead Sales System (LSS) verwaltet. In diesem Bereich können Leistungen, Preise, Projekte,
+            Automationen und KI-Logiken konfiguriert werden.
+          </p>
+
+          <div class="admin-grid">
+            <div class="admin-card">
+              <h3>Leistungskatalog</h3>
+              <p>Module für Angebote definieren. Webdesign, SEO, Print, Beratung usw.</p>
+            </div>
+
+            <div class="admin-card">
+              <h3>Preislogik</h3>
+              <p>Projektpreise, Pakete und Zusatzleistungen zentral konfigurieren.</p>
+            </div>
+
+            <div class="admin-card">
+              <h3>Automatisierte Angebote</h3>
+              <p>Angebote automatisch generieren, kalkulieren und als PDF versenden.</p>
+            </div>
+
+            <div class="admin-card">
+              <h3>Pipeline Analyse</h3>
+              <p>Leads, Angebotsquote und Umsatz im Vertrieb analysieren.</p>
+            </div>
+
+            <div class="admin-card">
+              <h3>KI-Konfiguration</h3>
+              <p>Promptlogik und Service-Erkennung der Angebots-KI konfigurieren.</p>
+            </div>
+
+            <div class="admin-card">
+              <h3>Industrie-Marktplatz</h3>
+              <p>Projekte aus Industrie und Handwerk veröffentlichen und vermitteln.</p>
+            </div>
+          </div>
+
+          {% endblock %}
+        </section>
+      </main>
+    </div>
+  </body>
+</html>

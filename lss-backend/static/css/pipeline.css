@@ -1,0 +1,176 @@
+.saas-kpi {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(180px, 1fr));
+    gap: 20px;
+    margin-bottom: 30px;
+}
+
+.kpi-card {
+    background: white;
+    padding: 20px;
+    border-radius: 10px;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, .06);
+}
+
+.kpi-value {
+    font-size: 28px;
+    font-weight: 600;
+    color: var(--primary);
+}
+
+.kpi-label {
+    margin-top: 6px;
+    font-size: 13px;
+    color: #666;
+}
+
+.pipeline {
+    display: grid;
+    grid-template-columns: repeat(6, minmax(240px, 1fr));
+    gap: 20px;
+    align-items: start;
+}
+
+.pipeline-column {
+    background: #eef2f3;
+    border-radius: 10px;
+    padding: 12px;
+    box-sizing: border-box;
+}
+
+.pipeline-column.drag-over {
+    background: rgba(0, 123, 255, 0.08);
+    border: 2px dashed #007bff;
+}
+
+.pipeline-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 10px;
+}
+
+.pipeline-header h3 {
+    margin: 0;
+    font-size: 15px;
+    color: var(--primary);
+}
+
+.pipeline-header span {
+    font-size: 12px;
+    color: #666;
+}
+
+/* -------------------------------
+   BASE CARD
+------------------------------- */
+
+.lead-card {
+    background: white;
+    border-radius: 10px;
+    padding: 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.06);
+    cursor: grab;
+    transition: all 0.25s ease;
+    position: relative;
+    overflow: hidden;
+}
+
+/* Hover = lebt */
+.lead-card:hover {
+    transform: translateY(-4px) scale(1.02);
+    box-shadow: 0 10px 28px rgba(0, 0, 0, 0.12);
+}
+
+/* Dragging */
+.lead-card:active {
+    cursor: grabbing;
+    transform: scale(1.05);
+}
+
+/* -------------------------------
+   SCORE SYSTEM (BRUTAL)
+------------------------------- */
+
+/* 🔥 HOT */
+.lead-card.score-hot {
+    border-left: 6px solid #ff3b3b;
+    background: linear-gradient(135deg, #ffe5e5, #fff);
+}
+
+.lead-card.score-hot::before {
+    content: "🔥 HOT";
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #ff3b3b;
+}
+
+/* Glow Effekt */
+.lead-card.score-hot:hover {
+    box-shadow: 0 0 20px rgba(255, 59, 59, 0.35);
+}
+
+
+/* ⚡ WARM */
+.lead-card.score-warm {
+    border-left: 6px solid #ff9800;
+    background: linear-gradient(135deg, #fff4e5, #fff);
+}
+
+.lead-card.score-warm::before {
+    content: "⚡ WARM";
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #ff9800;
+}
+
+/* ❄️ COLD */
+.lead-card.score-cold {
+    border-left: 6px solid #3b82f6;
+    background: linear-gradient(135deg, #e5f0ff, #fff);
+}
+
+.lead-card.score-cold::before {
+    content: "❄️ COLD";
+    position: absolute;
+    top: 8px;
+    right: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    color: #3b82f6;
+}
+
+
+/* -------------------------------
+   TEXT
+------------------------------- */
+
+.lead-title {
+    font-weight: 600;
+    font-size: 15px;
+    margin-bottom: 6px;
+    color: #222;
+}
+
+.lead-message {
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 10px;
+}
+
+.lead-score {
+    font-size: 12px;
+    color: #888;
+}
+
+.lead-card.dragging {
+    opacity: 0.5;
+    transform: rotate(2deg) scale(1.05);
+}

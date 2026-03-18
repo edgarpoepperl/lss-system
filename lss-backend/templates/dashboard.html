@@ -1,0 +1,143 @@
+{% extends "admin_base.html" %} {% block content %}
+
+<!-- KPI -->
+<section class="saas-kpi">
+  <div class="kpi-card">
+    <div id="kpi-new" class="kpi-value">0</div>
+    <div class="kpi-label">Neue Leads</div>
+  </div>
+
+  <div class="kpi-card">
+    <div id="kpi-offers" class="kpi-value">0</div>
+    <div class="kpi-label">Angebote</div>
+  </div>
+
+  <div class="kpi-card">
+    <div id="kpi-won" class="kpi-value">0</div>
+    <div class="kpi-label">Gewonnen</div>
+  </div>
+
+  <div class="kpi-card">
+    <div id="kpi-pipeline" class="kpi-value">0 €</div>
+    <div class="kpi-label">Pipeline</div>
+  </div>
+</section>
+
+<!-- PIPELINE -->
+<section class="pipeline">
+  <div class="pipeline-column" data-status="neu">
+    <div class="pipeline-header">
+      <h3>Neu</h3>
+      <span id="count-neu"></span>
+    </div>
+    <div class="lead-list" id="col-neu"></div>
+  </div>
+
+  <div class="pipeline-column" data-status="analyse">
+    <div class="pipeline-header">
+      <h3>Analyse</h3>
+      <span id="count-analyse"></span>
+    </div>
+    <div class="lead-list" id="col-analyse"></div>
+  </div>
+
+  <div class="pipeline-column" data-status="angebot">
+    <div class="pipeline-header">
+      <h3>Angebot</h3>
+      <span id="count-angebot"></span>
+    </div>
+    <div class="lead-list" id="col-angebot"></div>
+  </div>
+
+  <div class="pipeline-column" data-status="gesendet">
+    <div class="pipeline-header">
+      <h3>Gesendet</h3>
+      <span id="count-gesendet"></span>
+    </div>
+    <div class="lead-list" id="col-gesendet"></div>
+  </div>
+
+  <div class="pipeline-column" data-status="gewonnen">
+    <div class="pipeline-header">
+      <h3>Gewonnen</h3>
+      <span id="count-gewonnen"></span>
+    </div>
+    <div class="lead-list" id="col-gewonnen"></div>
+  </div>
+
+  <div class="pipeline-column" data-status="verloren">
+    <div class="pipeline-header">
+      <h3>Verloren</h3>
+      <span id="count-verloren"></span>
+    </div>
+    <div class="lead-list" id="col-verloren"></div>
+  </div>
+</section>
+
+<!-- MODAL -->
+<div id="leadModal" class="modal-overlay" style="display: none">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modalName"></h2>
+      <button class="modal-close" type="button" onclick="closeLeadModal()">✕</button>
+    </div>
+
+    <div class="modal-content">
+      <div class="modal-meta" id="modalMeta"></div>
+      <div class="modal-message" id="modalMessage"></div>
+
+      <div class="analysis-box">
+        <div id="analysisProject"></div>
+
+        <div class="analysis-section">
+          <b>Module</b>
+          <div id="analysisModules"></div>
+        </div>
+
+        <div class="analysis-section">
+          <b>Leistungen</b>
+          <div id="analysisItems"></div>
+        </div>
+
+        <div class="analysis-section">
+          <b>Projektphasen</b>
+          <div id="analysisPhases"></div>
+        </div>
+
+        <div class="questions-box">
+          <h3>Projektanalyse</h3>
+
+          <div id="analysisHint" class="analysis-hint">Anfrage noch nicht analysiert. <b>Analyse starten</b>.</div>
+
+          <div id="analysisQuestions"></div>
+        </div>
+
+        <div class="analysis-total" id="analysisPrice"></div>
+      </div>
+
+      <div class="analysis-section">
+        <b>Erklärung</b>
+        <div id="analysisExplanation"></div>
+      </div>
+
+      <div id="tracePanel" class="trace-panel">
+        <h3>System Trace</h3>
+        <div id="traceContent">Trace wird geladen...</div>
+      </div>
+
+      <div id="monitorPanel" class="monitor-panel">
+        <h3>System Monitor</h3>
+        <div id="monitorLog"></div>
+      </div>
+    </div>
+
+    <div class="modal-actions">
+      <button id="btnAnalyse" class="btn-primary" onclick="startAnalysis()">Analyse starten</button>
+      <button id="btnOffer" class="btn-primary" onclick="generateOffer()" disabled>Angebot erstellen</button>
+    </div>
+  </div>
+</div>
+
+{% endblock %} {% block scripts %}
+<script type="module" src="/static/js/dashboard.js"></script>
+{% endblock %}

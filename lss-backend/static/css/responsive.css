@@ -1,0 +1,66 @@
+@media(max-width:1200px) {
+
+    .pipeline {
+        grid-template-columns: repeat(3, minmax(240px, 1fr));
+    }
+
+    .saas-kpi {
+        grid-template-columns: repeat(2, minmax(180px, 1fr));
+    }
+
+}
+
+@media(max-width:800px) {
+
+    .pipeline {
+        grid-template-columns: 1fr;
+    }
+
+    .saas-kpi {
+        grid-template-columns: 1fr;
+    }
+
+    .saas-content {
+        padding: 16px;
+    }
+
+    .saas-app {
+        flex-direction: column;
+    }
+
+    .saas-sidebar {
+        width: 100%;
+        flex-direction: row;
+        align-items: center;
+        justify-content: space-between;
+        padding: 10px 15px;
+    }
+
+    .saas-nav {
+        flex-direction: row;
+        gap: 10px;
+    }
+
+    .saas-nav a {
+        padding: 8px 10px;
+        font-size: 12px;
+        border-left: none;
+    }
+
+}
+
+@media(max-width:500px) {
+
+    .saas-topbar h1 {
+        font-size: 18px;
+    }
+
+    .kpi-value {
+        font-size: 22px;
+    }
+
+    .modal-content {
+        width: 92%;
+    }
+
+}

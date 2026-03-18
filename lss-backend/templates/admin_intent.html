@@ -1,0 +1,68 @@
+{% extends "admin_base.html" %}
+{% block content %}
+      <!-- MAIN -->
+
+      <main class="saas-main">
+        <header class="saas-topbar">
+          <h1>Intent Trainer</h1>
+          <p>Trainingsdaten für die KI klassifizieren</p>
+        </header>
+
+        <section class="saas-content">
+          <!-- TRAINING FORM -->
+
+          <section class="intent-editor">
+            <h2>Neue Trainingsanfrage</h2>
+
+            <form method="POST" action="/admin/intent/add" class="intent-form">
+              <input name="example_text" placeholder="z.B. Wir brauchen eine neue Website" required />
+
+              <select name="intent_key">
+                <option value="website">Website</option>
+                <option value="website_relaunch">Website Relaunch</option>
+                <option value="seo">SEO</option>
+                <option value="landingpage">Landingpage</option>
+                <option value="shop_project">Shop</option>
+                <option value="branding">Branding</option>
+                <option value="marketing">Marketing</option>
+              </select>
+
+              <button class="btn-primary">Speichern</button>
+            </form>
+          </section>
+
+          <!-- TRAINING TABLE -->
+
+          <section class="intent-table">
+            <h2>Trainingsdaten</h2>
+
+            <table>
+              <thead>
+                <tr>
+                  <th style="width: 60px">ID</th>
+                  <th>Anfrage</th>
+                  <th style="width: 180px">Intent</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {% for ex in examples %}
+
+                <tr>
+                  <td>{{ ex.id }}</td>
+
+                  <td>{{ ex.example_text }}</td>
+
+                  <td>
+                    <span class="intent-badge"> {{ ex.intent_key }} </span>
+                  </td>
+                </tr>
+
+                {% endfor %}
+              </tbody>
+            </table>
+          </section>
+        </section>
+      </main>
+{% endblock %}
+</html>

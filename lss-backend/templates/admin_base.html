@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>{{ page_title or "EPOSS360" }}</title>
+    <link rel="icon" href="/static/favicon.ico" />
+    <link rel="stylesheet" href="/static/css/base.css" />
+    <link rel="stylesheet" href="/static/css/layout.css" />
+    <link rel="stylesheet" href="/static/css/pipeline.css" />
+    <link rel="stylesheet" href="/static/css/components.css" />
+    <link rel="stylesheet" href="/static/css/admin.css" />
+    <link rel="stylesheet" href="/static/css/responsive.css" />
+  </head>
+  <body>
+    <div class="saas-app">
+      <aside class="saas-sidebar">
+        <div class="saas-logo">
+          <img src="/static/logo/eposs360.svg" alt="EPOSS360" />
+        </div>
+        <nav class="saas-nav">
+          <a href="/admin/dashboard">Dashboard</a>
+          <a href="/admin/catalog">Leistungskatalog</a>
+          <a href="/admin/intent">Intent Trainer</a>
+          <a href="/admin/questions">Projektfragen</a>
+        </nav>
+      </aside>
+
+      <main class="saas-main">
+        <header class="saas-topbar">
+          <div>
+            <h1>{{ page_title or "EPOSS360" }}</h1>
+            <p>{{ page_subtitle or "" }}</p>
+          </div>
+        </header>
+
+        <section class="saas-content">{% block content %}{% endblock %}</section>
+      </main>
+    </div>
+
+    {% block scripts %}{% endblock %}
+  </body>
+</html>
