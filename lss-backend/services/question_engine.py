@@ -1,30 +1,63 @@
-from sqlalchemy import text
+from database.models import Question, Module
 
 
-def load_project_questions(project, industry, db):
+# =========================================================
+# QUESTIONS LADEN (SAUBER & STABIL)
+# =========================================================
 
-    rows = db.execute(text("""
-        SELECT
-            id,
-            question,
-            type,
-            options
-        FROM questions
-        WHERE project = :project
-           OR project = 'general'
-        ORDER BY sort_order
-    """), {
-        "project": project or "general"
-    }).fetchall()
+def load_project_questions(project: str, industry: str, db):
 
-    questions = []
+    try:
+        # -----------------------------------------
+        # 1. PROJECT FALLBACK
+        # -----------------------------------------
 
-    for row in rows:
-        questions.append({
-            "id": row.id,
-            "question": row.question,
-            "type": row.type,
-            "options": row.options or []
-        })
+        project = project or "general"
 
-    return questions
+        # -----------------------------------------
+        # 2. MODULE LADEN
+        # -----------------------------------------
+
+        modules = db.query(Module).filter(
+            Module.category == project
+        ).all()
+
+        module_ids = [m.id for m in modules]
+
+        # -----------------------------------------
+        # 3. FALLBACK → KEINE MODULE
+        # -----------------------------------------
+
+        if not module_ids:
+            print("⚠️ Keine Module gefunden für:", project)
+            return []
+
+        # -----------------------------------------
+        # 4. QUESTIONS LADEN
+        # -----------------------------------------
+
+        questions = db.query(Question).filter(
+            Question.module_id.in_(module_ids)
+        ).order_by(Question.sort_order).all()
+
+        # -----------------------------------------
+        # 5. FORMATIEREN
+        # -----------------------------------------
+
+        result = []
+
+        for q in questions:
+            result.append({
+                "id": q.id,
+                "question": q.question,
+                "type": q.type,
+                "options": q.options if q.options else []
+            })
+
+        print(f"✅ QUESTIONS GELADEN: {len(result)}")
+
+        return result
+
+    except Exception as e:
+        print("🔥 QUESTION ENGINE ERROR:", e)
+        return []

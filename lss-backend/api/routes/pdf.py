@@ -5,7 +5,7 @@ from pathlib import Path
 import time
 
 from services.ai_service import generate_offer
-from services.pdf_service import create_pdf
+from services.pdf_service import generate_offer_pdf
 
 
 router = APIRouter(prefix="/pdf", tags=["PDF"])

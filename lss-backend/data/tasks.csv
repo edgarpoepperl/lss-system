@@ -1,0 +1,5 @@
+module_id,name,description,estimated_hours,role_id,order_index
+1,Briefing,Kundenbriefing durchführen,2,1,1
+1,Design,Layout erstellen,6,3,2
+1,Programmierung,Website umsetzen,10,2,3
+2,Keywordanalyse,Keywords recherchieren,4,4,1

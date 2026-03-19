@@ -1,64 +1,105 @@
-from fastapi import APIRouter, Depends, Body, HTTPException
+from fastapi import APIRouter, HTTPException
 from sqlalchemy.orm import Session
 
-from database.session import get_db
+from database.session import SessionLocal
 from database.models import Lead
 
-from engines.offer_engine import build_offer
-from services.lead_analysis_v2 import analyze_lead_v2
-from engines.lead_state_engine import next_state_after_offer
+from engines.intent_engine import detect_intent
+from engines.project_engine import build_project
+from services.offer_service import generate_offer
+from services.pdf_service import generate_offer_pdf
 
 router = APIRouter()
 
 
-@router.post("/generate-offer/{lead_id}")
-def generate_offer_for_lead(
-    lead_id: int,
-    payload: dict = Body(default={}),
-    db: Session = Depends(get_db)
-):
+@router.post("/generate/{lead_id}")
+def generate_offer_from_lead(lead_id: int):
 
-    # Lead laden
-    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+    print("\n=== START OFFER GENERATION ===")
 
-    if not lead:
-        raise HTTPException(status_code=404, detail="Lead nicht gefunden")
+    db: Session = SessionLocal()
 
-    answers = payload.get("answers", {}) or {}
+    try:
+        # -------------------------
+        # 1. LEAD LADEN
+        # -------------------------
+        lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
-    # Analyse prüfen
-    analysis = lead.analysis
+        if not lead:
+            print("❌ Lead nicht gefunden")
+            raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
-    # Falls noch keine Analyse existiert → automatisch erzeugen
-    if not analysis:
+        print(f"✅ Lead gefunden: {lead.id} | {lead.name}")
 
-        analysis = analyze_lead_v2(
-            lead.message or "",
-            db=db,
-            lead_id=lead_id
-        )
+        # -------------------------
+        # 2. INTENT ERKENNEN
+        # -------------------------
+        intent_data = detect_intent(lead.message or "")
+        print("🧠 INTENT:", intent_data)
 
-        lead.analysis = analysis
-        lead.status = "analyse"
+        categories = intent_data.get("categories", [])
 
-        db.commit()
-        db.refresh(lead)
+        if not categories:
+            print("⚠️ Keine Kategorien erkannt")
+            raise HTTPException(status_code=400, detail="Keine Kategorien erkannt")
 
-    # Status prüfen
-    if lead.status not in ["analyse", "angebot"]:
-        raise HTTPException(status_code=400, detail="Analyse fehlt")
+        # -------------------------
+        # 3. PROJEKT BAUEN
+        # -------------------------
+        project = build_project(categories)
+        print("📦 PROJEKT:", project)
 
-    # Angebot generieren
-    offer = build_offer(
-        message=lead.message or "",
-        answers=answers,
-        db=db,
-        analysis=analysis
-    )
+        if not project["tasks"]:
+            print("⚠️ Keine Tasks gefunden")
+            raise HTTPException(status_code=400, detail="Keine Tasks im Projekt")
 
-    # Status aktualisieren
-    lead.status = next_state_after_offer()
+        # -------------------------
+        # 4. ANGEBOT GENERIEREN
+        # -------------------------
+        offer = generate_offer(project)
+        print("💰 OFFER:", offer)
 
-    db.commit()
+        # -------------------------
+        # 5. META DATEN
+        # -------------------------
+        company = {
+            "name": "Edgar Pöpperl",
+            "address": "Musterstraße 1\n12345 Musterstadt",
+            "logo": None
+        }
 
-    return offer
+        meta = {
+            "title": "Angebot Website & SEO",
+            "intro": "Vielen Dank für Ihre Anfrage.",
+            "outro": "Wir freuen uns auf die Zusammenarbeit.",
+            "customer_name": lead.name or "Unbekannt",
+            "date": str(lead.created_at.date()) if lead.created_at else "-"
+        }
+
+        # -------------------------
+        # 6. PDF ERSTELLEN
+        # -------------------------
+        filename = f"./static/angebot_{lead.id}.pdf"
+
+        print("📄 PDF PATH:", filename)
+
+        generate_offer_pdf(offer, company, meta, filename)
+
+        print("✅ PDF ERSTELLT")
+
+        # -------------------------
+        # 7. RESPONSE
+        # -------------------------
+        return {
+            "success": True,
+            "lead_id": lead.id,
+            "file": f"/static/angebot_{lead.id}.pdf",
+            "total": offer.get("total", 0)
+        }
+
+    except Exception as e:
+        print("❌ FEHLER:", str(e))
+        raise HTTPException(status_code=500, detail=str(e))
+
+    finally:
+        db.close()

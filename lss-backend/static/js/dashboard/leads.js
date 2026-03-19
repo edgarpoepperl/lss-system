@@ -117,3 +117,18 @@ export async function loadLeads() {
     console.error('❌ loadLeads CRASH:', err);
   }
 }
+
+async function generateOffer(leadId) {
+
+  const response = await fetch(`/offers/generate/${leadId}`, {
+    method: "POST"
+  });
+
+  const data = await response.json();
+
+  if (data.success) {
+    window.open(data.file, "_blank");
+  } else {
+    alert("Fehler beim Erstellen des Angebots");
+  }
+}

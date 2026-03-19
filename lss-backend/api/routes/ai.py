@@ -9,12 +9,11 @@ from services.lead_analysis_v2 import analyze_lead_v2
 from services.question_engine import load_project_questions
 
 from engines.lead_state_engine import next_state_after_analysis
-from engines.decision_engine import decide_items
 from engines.catalog_engine import load_services
-from engines.project_engine import load_project_phases
 
 from core.trace_logger import trace_step
 from engines.explanation_engine import build_explanation
+
 
 router = APIRouter()
 
@@ -70,11 +69,15 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             )
 
             # 🔥 HIER KRACHT ES MEIST
-            analysis = analyze_lead_v2(
-                lead.message or "",
-                db=db,
-                lead_id=lead_id
-            )
+            try:
+                analysis = analyze_lead_v2(
+                    lead.message or "",
+                    db=db,
+                    lead_id=lead_id
+                )
+            except Exception as e:
+                print("🔥 ANALYSE ROUTE CRASH:", e)
+                raise HTTPException(status_code=500, detail=str(e))
 
             print("ANALYSIS RESULT:", analysis)
 
@@ -87,8 +90,13 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             # DECISION ENGINE
             # -------------------------------------------------
 
-            item_ids = decide_items(analysis, db)
-            print("ITEM IDS:", item_ids)
+            # -------------------------------------------------
+            # DECISION ENGINE (DEAKTIVIERT)
+            # -------------------------------------------------
+
+            print("⚠️ Decision Engine deaktiviert")
+
+            item_ids = []
 
             # -------------------------------------------------
             # SERVICES LADEN
@@ -101,7 +109,8 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             # PHASEN
             # -------------------------------------------------
 
-            phases = load_project_phases(project_key) or []
+            print("⚠️ Phasen deaktiviert")
+            phases = []
             print("PHASES:", phases)
 
             # -------------------------------------------------

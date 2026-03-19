@@ -1,6 +1,5 @@
 from typing import Dict, Any, List
 from services.catalog_service import load_catalog_item
-from engines.decision_engine import decide_items
 from engines.project_planner_engine import generate_project_structure
 from engines.offer_tiers_engine import build_offer_tiers
 from core.trace_logger import trace_step
@@ -102,12 +101,23 @@ def build_offer(message:str,answers:Dict[str,Any],db,analysis=None)->Dict[str,An
                     "description":item.get("description")
                 })
 
+    # FALLBACK (ohne Catalog / Decision Engine)
     if not items:
-        item_names=decide_items(analysis, db)
-        for name in item_names:
-            item=load_catalog_item(name,db)
-            if item:
-                items.append(item)
+        print("⚠️ Kein Catalog aktiv – nutze einfache Default-Items")
+
+        if "Website" in project:
+            items.append({
+                "name": "Website Erstellung",
+                "price": 1500,
+                "description": "Konzeption, Design und Umsetzung"
+            })
+
+        if "seo" in modules:
+            items.append({
+                "name": "SEO Optimierung",
+                "price": 500,
+                "description": "Grundoptimierung für Suchmaschinen"
+            })
 
     items=apply_answers(items,answers or {},db,lead_id)
     items=deduplicate_items(items)

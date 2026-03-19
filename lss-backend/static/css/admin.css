@@ -118,6 +118,11 @@
     cursor: pointer;
 }
 
+.btn-primary:disabled {
+    background: #d9dee2;
+    color: #8b949e;
+}
+
 .btn-primary:hover {
     background: #0c4b52;
 }
@@ -135,7 +140,6 @@
     border-radius: 8px;
     border: none;
     cursor: pointer;
-    background: #e9eef0;
 }
 
 .modal-actions {

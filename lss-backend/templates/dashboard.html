@@ -107,7 +107,7 @@
         <div class="questions-box">
           <h3>Projektanalyse</h3>
 
-          <div id="analysisHint" class="analysis-hint">Anfrage noch nicht analysiert. <b>Analyse starten</b>.</div>
+          <div id="analysisStatus">Status: Noch nicht analysiert</div>
 
           <div id="analysisQuestions"></div>
         </div>
@@ -132,8 +132,8 @@
     </div>
 
     <div class="modal-actions">
-      <button id="btnAnalyse" class="btn-primary" onclick="startAnalysis()">Analyse starten</button>
-      <button id="btnOffer" class="btn-primary" onclick="generateOffer()" disabled>Angebot erstellen</button>
+      <button id="startAnalysisBtn" onclick="startAnalysis()">Analyse starten</button>
+      <button id="btnOffer" class="btn-primary" onclick="generateOffer(1)" disabled>Angebot erstellen</button>
     </div>
   </div>
 </div>

@@ -7,19 +7,18 @@ import {
   getProject
 } from './state.js';
 
-import { startAnalysis } from './analysis.js';
 import { refreshOfferPreview } from './offer.js';
-import { monitorLog } from "./monitor.js";
-/* --------------------------------------------------
-WIZARD START
--------------------------------------------------- */
+import { monitorLog } from './monitor.js';
+
+// ===================================================
+// WIZARD START
+// ===================================================
 
 export function renderQuestions(questions) {
   const project = getProject();
 
   if (!project) {
     console.warn('Wizard blockiert – keine Analyse vorhanden');
-    monitorLog(`Wizard Antwort → ${q.key}: ${value}`);
     return;
   }
 
@@ -29,9 +28,9 @@ export function renderQuestions(questions) {
   renderWizardStep();
 }
 
-/* --------------------------------------------------
-STEP RENDER
--------------------------------------------------- */
+// ===================================================
+// STEP RENDER
+// ===================================================
 
 export function renderWizardStep() {
   const wizardQuestions = getWizardQuestions();
@@ -39,88 +38,117 @@ export function renderWizardStep() {
 
   if (!wizardQuestions.length) {
     console.warn('Keine Wizardfragen vorhanden');
-    monitorLog(`Wizard Antwort → ${q.key}: ${value}`);
     return;
   }
 
   const q = wizardQuestions[wizardIndex];
+
   const box = document.getElementById('analysisQuestions');
 
   if (!box) {
     console.warn('analysisQuestions Container fehlt');
-    monitorLog(`Wizard Antwort → ${q.key}: ${value}`);
     return;
   }
 
   let field = '';
 
-  if (q.type === 'select') {
+  // ------------------------------------------
+  // BOOLEAN → RADIO JA/NEIN
+  // ------------------------------------------
+
+  if (q.type === 'boolean') {
     field = `
-<select id="answerField">
-${(q.options || []).map((o) => `<option value="${o}">${o}</option>`).join('')}
-</select>
-`;
-  } else if (q.type === 'radio') {
-    field = (q.options || [])
-      .map(
-        (o) => `
-<label>
-<input type="radio" name="answerField" value="${o}">
-${o}
-</label>
-`
-      )
-      .join('');
-  } else {
+      <label>
+        <input type="radio" name="answerField" value="Ja"> Ja
+      </label>
+      <label style="margin-left:10px;">
+        <input type="radio" name="answerField" value="Nein"> Nein
+      </label>
+    `;
+  }
+
+  // ------------------------------------------
+  // SELECT
+  // ------------------------------------------
+  else if (q.type === 'select') {
+    field = `
+      <select id="answerField">
+        ${(q.options || []).map((o) => `<option value="${o}">${o}</option>`).join('')}
+      </select>
+    `;
+  }
+
+  // ------------------------------------------
+  // NUMBER
+  // ------------------------------------------
+  else if (q.type === 'number') {
+    field = `<input type="number" id="answerField">`;
+  }
+
+  // ------------------------------------------
+  // DEFAULT → TEXT
+  // ------------------------------------------
+  else {
     field = `<input type="text" id="answerField">`;
   }
 
+  // ------------------------------------------
+  // RENDER
+  // ------------------------------------------
+
   box.innerHTML = `
 
-<div class="wizard-progress">
-Frage ${wizardIndex + 1} von ${wizardQuestions.length}
-</div>
+    <div class="wizard-progress">
+      Frage ${wizardIndex + 1} von ${wizardQuestions.length}
+    </div>
 
-<div class="question-row">
+    <div class="question-row">
 
-<div class="question-title">
-${q.question || ''}
-</div>
+      <div class="question-title">
+        ${q.question || ''}
+      </div>
 
-<div class="question-explanation">
-${q.explanation || ''}
-</div>
+      ${
+        q.explanation
+          ? `
+        <div class="question-explanation">
+          ${q.explanation}
+        </div>
+      `
+          : ''
+      }
 
-<div class="question-field">
-${field}
-</div>
+      <div class="question-field">
+        ${field}
+      </div>
 
-</div>
+    </div>
 
-<div class="wizard-actions">
+    <div class="wizard-actions">
 
-<button id="wizardPrev" ${wizardIndex === 0 ? 'disabled' : ''}>
-Zurück
-</button>
+      <button id="wizardPrev" ${wizardIndex === 0 ? 'disabled' : ''}>
+        Zurück
+      </button>
 
-<button id="wizardNext">
-${wizardIndex === wizardQuestions.length - 1 ? 'Fertig' : 'Weiter'}
-</button>
+      <button id="wizardNext">
+        ${wizardIndex === wizardQuestions.length - 1 ? 'Fertig' : 'Weiter'}
+      </button>
 
-</div>
+    </div>
 
-`;
+  `;
 
-  const btnPrev = document.getElementById('wizardPrev');
-  const btnNext = document.getElementById('wizardNext');
+  // ------------------------------------------
+  // EVENTS
+  // ------------------------------------------
 
-  if (btnPrev) btnPrev.onclick = prevQuestion;
-  if (btnNext) btnNext.onclick = nextQuestion;
+  document.getElementById('wizardPrev')?.addEventListener('click', prevQuestion);
+  document.getElementById('wizardNext')?.addEventListener('click', nextQuestion);
 }
 
-/* --------------------------------------------------
-NEXT QUESTION
--------------------------------------------------- */
+// ===================================================
+// NEXT QUESTION
+// ===================================================
 
 export async function nextQuestion() {
   const wizardQuestions = getWizardQuestions();
@@ -130,27 +158,39 @@ export async function nextQuestion() {
 
   let value = null;
 
+  // TEXT / SELECT / NUMBER
   const field = document.getElementById('answerField');
-  if (field) value = field.value;
-
-  const radio = document.querySelector('input[name="answerField"]:checked');
-  if (radio) value = radio.value;
-
-  if (q?.key) {
-    setAnswer(q.key, value);
+  if (field) {
+    value = field.value;
   }
 
+  // RADIO überschreibt ggf.
+  const radio = document.querySelector('input[name="answerField"]:checked');
+  if (radio) {
+    value = radio.value;
+  }
+
+  // speichern
+  if (q?.key) {
+    setAnswer(q.key, value);
+    monitorLog(`Antwort: ${q.key} → ${value}`);
+  }
+
+  // nächste Frage
   if (wizardIndex < wizardQuestions.length - 1) {
     setWizardIndex(wizardIndex + 1);
     renderWizardStep();
-  } else {
+  }
+
+  // fertig
+  else {
     await finishWizard();
   }
 }
 
-/* --------------------------------------------------
-PREVIOUS QUESTION
--------------------------------------------------- */
+// ===================================================
+// PREVIOUS QUESTION
+// ===================================================
 
 export function prevQuestion() {
   const wizardIndex = getWizardIndex();
@@ -161,20 +201,19 @@ export function prevQuestion() {
   }
 }
 
-/* --------------------------------------------------
-FINISH WIZARD
--------------------------------------------------- */
+// ===================================================
+// FINISH WIZARD
+// ===================================================
 
 export async function finishWizard() {
-  let project = getProject();
+  const project = getProject();
 
-  // falls Analyse noch nicht existiert → automatisch starten
   if (!project) {
-    console.log('Keine Analyse vorhanden → starte Analyse');
-
-    await startAnalysis();
+    console.warn('Kein Projekt vorhanden – Wizard beendet');
+    return;
   }
 
-  // danach Angebot neu berechnen
+  monitorLog('Wizard abgeschlossen');
+
   await refreshOfferPreview();
 }

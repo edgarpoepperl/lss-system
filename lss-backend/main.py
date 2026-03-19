@@ -8,6 +8,10 @@ from core.system_health import run_system_health_check
 
 app = FastAPI(title="EPOSS360")
 
+from fastapi.staticfiles import StaticFiles
+
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
 from database.session import SessionLocal
 
 db = SessionLocal()
@@ -30,7 +34,7 @@ app.include_router(pdf.router, prefix="/pdf")
 app.include_router(industry.router)
 app.include_router(marketplace.router)
 app.include_router(admin.router)
-app.include_router(offers.router)
+app.include_router(offers.router, prefix="/offers")
 app.include_router(questions.router)
 app.include_router(debug.router)
 

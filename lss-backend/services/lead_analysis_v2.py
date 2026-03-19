@@ -1,10 +1,83 @@
+# =========================================================
+# IMPORTS
+# =========================================================
+
 from engines.semantic_engine import detect_semantic_project
 from engines.intent_scoring_engine import score_lead_intent
+
+from database.models import Question, Module
+
 from core.trace_logger import trace_step
 
+
+# =========================================================
+# HELPER: Kategorien bestimmen
+# =========================================================
+
+def detect_categories(result):
+
+    categories = []
+
+    if "Website" in result.get("project", ""):
+        categories.append("website")
+
+    if "seo" in result.get("needs", []):
+        categories.append("seo")
+
+    return list(set(categories))
+
+
+# =========================================================
+# HELPER: Fragen laden (SAFE)
+# =========================================================
+
+def load_questions(categories, db):
+
+    try:
+        if not categories:
+            return []
+
+        modules = db.query(Module).filter(
+            Module.category.in_(categories)
+        ).all()
+
+        module_ids = [m.id for m in modules]
+
+        if not module_ids:
+            return []
+
+        questions = db.query(Question).filter(
+            Question.module_id.in_(module_ids)
+        ).order_by(Question.sort_order).all()
+
+        return [
+            {
+                "id": q.id,
+                "question": q.question,
+                "type": q.type,
+                "options": q.options
+            }
+            for q in questions
+        ]
+
+    except Exception as e:
+        print("❌ QUESTION LOAD ERROR:", e)
+        return []
+
+
+# =========================================================
+# HAUPTFUNKTION
+# =========================================================
+
 def analyze_lead_v2(message: str, db=None, lead_id=None) -> dict:
-    
+
+    print("🚀 STARTE ANALYSE:", message)
+
     msg = (message or "").lower().strip()
+
+    # --------------------------------------------------
+    # BASIS
+    # --------------------------------------------------
 
     project = "Unbekannt"
     subtype = None
@@ -18,132 +91,134 @@ def analyze_lead_v2(message: str, db=None, lead_id=None) -> dict:
     score = 0
     confidence = 0.0
 
-
     # --------------------------------------------------
     # KEYWORD SIGNALS
     # --------------------------------------------------
 
-    website_signals = [
-        "website",
-        "webseite",
-        "homepage",
-        "landingpage",
-        "landing page",
-        "kampagne",
-        "verkaufsseite",
-        "conversion",
-        "funnel"
-    ]
+    try:
 
-    seo_signals = [
-        "seo",
-        "google",
-        "ranking",
-        "sichtbarkeit"
-    ]
-
-    content_signals = [
-        "texte",
-        "bilder",
-        "content",
-        "inhalte"
-    ]
-
-    existing_website_signals = [
-        "bestehende website",
-        "unsere website",
-        "meine website",
-        "website überarbeiten",
-        "relaunch"
-    ]
-
-
-    # --------------------------------------------------
-    # KEYWORD ANALYSE
-    # --------------------------------------------------
-
-    if any(signal in msg for signal in website_signals):
-
-        project = "Website Projekt"
-        confidence = 0.7
-        score += 50
-
-
-    if "landingpage" in msg or "landing page" in msg:
-
-        subtype = "landingpage"
-        confidence = max(confidence, 0.8)
-        score += 20
-
-
-    if any(signal in msg for signal in seo_signals):
-
-        if "seo" not in needs:
-            needs.append("seo")
-
-        score += 10
-
-
-    if any(signal in msg for signal in content_signals):
-
-        if "content" not in needs:
-            needs.append("content")
-
-        score += 10
-
-
-    if any(signal in msg for signal in existing_website_signals):
-
-        existing_assets["website"] = True
-
-
-    # --------------------------------------------------
-    # SEMANTIC ANALYSE
-    # --------------------------------------------------
-
-    semantic = detect_semantic_project(message)
-
-    if semantic["confidence"] > 0.65:
-
-        if semantic["project"] == "website":
+        if any(x in msg for x in ["website", "webseite", "homepage"]):
             project = "Website Projekt"
+            score += 50
+            confidence = 0.7
 
-        if semantic["project"] == "landingpage":
+        if any(x in msg for x in ["landingpage", "landing page", "kampagne"]):
             project = "Website Projekt"
             subtype = "landingpage"
+            score += 20
+            confidence = max(confidence, 0.8)
 
-        if semantic["project"] == "seo":
+        if any(x in msg for x in ["seo", "google", "ranking", "sichtbarkeit"]):
             if "seo" not in needs:
                 needs.append("seo")
+            score += 10
 
-        confidence = max(confidence, semantic["confidence"])
-        score += 20
+        if any(x in msg for x in ["texte", "content", "inhalte"]):
+            if "content" not in needs:
+                needs.append("content")
+            score += 10
 
-    intent = score_lead_intent(message)
+        if any(x in msg for x in ["bestehende website", "relaunch"]):
+            existing_assets["website"] = True
+
+    except Exception as e:
+        print("❌ KEYWORD ERROR:", e)
 
     # --------------------------------------------------
-    # RESULT
+    # SEMANTIC ANALYSE (SAFE)
+    # --------------------------------------------------
+
+    try:
+        semantic = detect_semantic_project(message)
+
+        if semantic and semantic.get("confidence", 0) > 0.65:
+
+            if semantic.get("project") == "website":
+                project = "Website Projekt"
+
+            if semantic.get("project") == "landingpage":
+                project = "Website Projekt"
+                subtype = "landingpage"
+
+            if semantic.get("project") == "seo":
+                if "seo" not in needs:
+                    needs.append("seo")
+
+            confidence = max(confidence, semantic.get("confidence", 0))
+            score += 20
+
+    except Exception as e:
+        print("❌ SEMANTIC ERROR:", e)
+
+    # --------------------------------------------------
+    # INTENT SCORING (SAFE)
+    # --------------------------------------------------
+
+    try:
+        intent = score_lead_intent(message)
+    except Exception as e:
+        print("❌ INTENT ERROR:", e)
+        intent = {"intent_score": 0, "lead_category": "C"}
+
+    # --------------------------------------------------
+    # RESULT BASIS
     # --------------------------------------------------
 
     result = {
         "project": project,
         "subtype": subtype,
-        "needs": needs,
+        "needs": list(set(needs)),
         "existing_assets": existing_assets,
         "confidence": confidence,
         "score": score,
-        "intent_score": intent["intent_score"],
-        "lead_category": intent["lead_category"]
+        "intent_score": intent.get("intent_score", 0),
+        "lead_category": intent.get("lead_category", "C")
     }
 
-    print("TRACE TEST", lead_id)
+    print("🧠 BASIS RESULT:", result)
+
+    # --------------------------------------------------
+    # KATEGORIEN
+    # --------------------------------------------------
+
+    categories = detect_categories(result)
+    result["categories"] = categories
+
+    print("📂 KATEGORIEN:", categories)
+
+    # --------------------------------------------------
+    # ITEMS (SAFE)
+    # --------------------------------------------------
+
+    if db is not None:
+        
+        items = []
+
+    result["items"] = items
+
+    # --------------------------------------------------
+    # FRAGEN (SAFE)
+    # --------------------------------------------------
+
+    if db is not None:
+        questions = load_questions(categories, db)
+    else:
+        questions = []
+
+    result["questions"] = questions
+
+    print("❓ FRAGEN:", len(questions))
+
+    # --------------------------------------------------
+    # TRACE (SAFE)
+    # --------------------------------------------------
 
     if db is not None and lead_id is not None:
-        trace_step(db, lead_id, "analysis", result)
+        try:
+            trace_step(db, lead_id, "analysis", result)
+        except Exception as e:
+            print("⚠️ TRACE ERROR:", e)
 
-    from engines.decision_engine import decide_items
-
-    items = decide_items(result, db)
-    result["items"] = items
+    print("✅ ANALYSE FERTIG")
 
     return result

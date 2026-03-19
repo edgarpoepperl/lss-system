@@ -1,108 +1,60 @@
-def detect_intent(text: str, db=None):
-
+def detect_intent(text: str):
     text = text.lower()
 
     intent = "unknown"
     features = []
+    categories = []
 
     # -------- WEBSITE --------
-
-    website_words = [
-        "website",
-        "webseite",
-        "homepage",
-        "internetauftritt",
-        "landingpage",
-        "landing page"
-    ]
-
-    if any(word in text for word in website_words):
+    if any(word in text for word in [
+        "website", "webseite", "homepage", "internetauftritt"
+    ]):
         intent = "website_project"
+        categories.append("website")
 
     # -------- RELAUNCH --------
-
-    relaunch_words = [
-        "relaunch",
-        "modernisieren",
-        "neu gestalten",
-        "erneuern"
-    ]
-
-    if intent == "website_project" and any(word in text for word in relaunch_words):
+    if any(word in text for word in [
+        "relaunch", "modernisieren", "erneuern"
+    ]):
         intent = "website_relaunch"
 
     # -------- SHOP --------
-
-    shop_words = [
-        "shop",
-        "onlineshop",
-        "produkte verkaufen",
-        "warenkorb"
-    ]
-
-    if any(word in text for word in shop_words):
+    if any(word in text for word in [
+        "shop", "onlineshop", "warenkorb"
+    ]):
         intent = "shop_project"
+        categories.append("shop")
 
-    # -------- SEO FEATURE --------
-
-    seo_words = [
-        "seo",
-        "google ranking",
-        "google platzierung",
-        "bei google gefunden",
-        "sichtbarkeit"
-    ]
-
-    if any(word in text for word in seo_words):
+    # -------- SEO --------
+    if any(word in text for word in [
+        "seo", "google", "sichtbarkeit", "ranking"
+    ]):
         features.append("seo")
+        categories.append("seo")
 
     # -------- LANDINGPAGE --------
-
-    landing_words = [
-        "landingpage",
-        "kampagne",
-        "conversion",
-        "verkaufsseite"
-    ]
-
-    if any(word in text for word in landing_words):
-
-        if intent == "unknown":
-            intent = "website_project"
-
+    if any(word in text for word in [
+        "landingpage", "kampagne", "conversion"
+    ]):
         features.append("landingpage")
-        
-    if "landingpage" in msg or "kampagne" in msg:
-        return {
-            "intent": "website",
-            "features": ["landingpage"]
-        }
+        categories.append("website")
 
     # -------- BRANDING --------
-
-    branding_words = [
-        "branding",
-        "marke",
-        "logo",
-        "corporate design"
-    ]
-
-    if any(word in text for word in branding_words):
+    if any(word in text for word in [
+        "branding", "logo", "marke"
+    ]):
         features.append("branding")
+        categories.append("branding")
 
     # -------- MARKETING --------
-
-    marketing_words = [
-        "marketing",
-        "kunden gewinnen",
-        "neue kunden",
-        "mehr leads"
-    ]
-
-    if any(word in text for word in marketing_words):
+    if any(word in text for word in [
+        "marketing", "kunden gewinnen", "leads"
+    ]):
         features.append("marketing")
+        categories.append("marketing")
 
     return {
         "intent": intent,
-        "features": features
+        "features": list(set(features)),
+        "categories": list(set(categories))
     }

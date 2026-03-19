@@ -1,5 +1,4 @@
-from sqlalchemy import Column, String, DateTime, Text, Integer, Numeric, ForeignKey
-from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy import Column, String, DateTime, Text, Integer, Numeric, ForeignKey, JSON
 from sqlalchemy.sql import func
 import datetime
 
@@ -28,7 +27,7 @@ class Lead(Base):
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 
-    analysis = Column(JSONB, nullable=True)
+    analysis = Column(JSON, nullable=True)
 
 
 # ==========================
@@ -67,7 +66,7 @@ class Match(Base):
 
     recommendation = Column(Text)
 
-    scoring_details = Column(JSONB)
+    scoring_details = Column(JSON)
 
     created_at = Column(DateTime, server_default=func.now())
 
@@ -85,36 +84,63 @@ class SystemTrace(Base):
 
     step = Column(String)
 
-    data = Column(JSONB)
+    data = Column(JSON)
 
     created_at = Column(DateTime, server_default=func.now())
 
 
 # ==========================
-# CATALOG (Leistungen)
+# MODULES (Projektbausteine)
 # ==========================
 
-class CatalogItem(Base):
-    __tablename__ = "catalog_items"
+class Module(Base):
+    __tablename__ = "modules"
 
     id = Column(Integer, primary_key=True, index=True)
 
     name = Column(String)
-    description = Column(Text)
-
     category = Column(String)
 
+    description = Column(Text)
 
-class CatalogPrice(Base):
-    __tablename__ = "catalog_prices"
+    active = Column(Integer, default=1)
+
+
+# ==========================
+# ROLES (Ressourcen)
+# ==========================
+
+class Role(Base):
+    __tablename__ = "roles"
 
     id = Column(Integer, primary_key=True, index=True)
 
-    catalog_item_id = Column(Integer, ForeignKey("catalog_items.id", ondelete="CASCADE"))
+    name = Column(String)
 
-    price_net = Column(Numeric(10, 2))
+    hourly_rate = Column(Numeric(10, 2))
 
-    is_active = Column(Integer, default=1)
+    capacity_per_day = Column(Integer)
+
+
+# ==========================
+# TASKS (Arbeitsschritte)
+# ==========================
+
+class Task(Base):
+    __tablename__ = "tasks"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    module_id = Column(Integer, ForeignKey("modules.id", ondelete="CASCADE"))
+
+    name = Column(String)
+    description = Column(Text)
+
+    estimated_hours = Column(Numeric(10, 2))
+
+    role_id = Column(Integer, ForeignKey("roles.id"))
+
+    order_index = Column(Integer)
 
 
 # ==========================
@@ -126,13 +152,30 @@ class Question(Base):
 
     id = Column(Integer, primary_key=True, index=True)
 
-    project = Column(String)
-    module = Column(String)
+    module_id = Column(Integer, ForeignKey("modules.id"))
 
     question = Column(Text)
 
     type = Column(String)
 
-    options = Column(JSONB)
+    options = Column(JSON)
+
+    required = Column(Integer, default=1)
 
     sort_order = Column(Integer)
+
+
+# ==========================
+# INTENTS (KI-Erkennung)
+# ==========================
+
+class Intent(Base):
+    __tablename__ = "intents"
+
+    id = Column(Integer, primary_key=True, index=True)
+
+    keyword = Column(String)
+
+    category = Column(String)
+
+    weight = Column(Numeric(3, 2))
