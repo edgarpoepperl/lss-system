@@ -11,51 +11,52 @@ import { refreshOfferPreview } from './offer.js';
 import { monitorLog } from './monitor.js';
 
 // ===================================================
-// WIZARD START
+// START
 // ===================================================
 
 export function renderQuestions(questions) {
   const project = getProject();
 
   if (!project) {
-    console.warn('Wizard blockiert – keine Analyse vorhanden');
+    console.warn('Keine Analyse vorhanden');
     return;
   }
 
-  setWizardQuestions(questions || []);
+  // 🔥 KEYS FIXEN (entscheidend!)
+  const fixed = (questions || []).map((q) => {
+    if (!q.key) {
+      if (q.question?.includes('Website')) q.key = 'website';
+      else if (q.question?.includes('SEO')) q.key = 'seo';
+      else if (q.question?.includes('Seiten')) q.key = 'pages';
+      else q.key = String(q.id);
+    }
+    return q;
+  });
+
+  setWizardQuestions(fixed);
   setWizardIndex(0);
 
   renderWizardStep();
 }
 
 // ===================================================
-// STEP RENDER
+// RENDER STEP
 // ===================================================
 
 export function renderWizardStep() {
-  const wizardQuestions = getWizardQuestions();
-  const wizardIndex = getWizardIndex();
+  const questions = getWizardQuestions();
+  const index = getWizardIndex();
 
-  if (!wizardQuestions.length) {
-    console.warn('Keine Wizardfragen vorhanden');
-    return;
-  }
+  if (!questions.length) return;
 
-  const q = wizardQuestions[wizardIndex];
-
+  const q = questions[index];
   const box = document.getElementById('analysisQuestions');
 
-  if (!box) {
-    console.warn('analysisQuestions Container fehlt');
-    return;
-  }
+  if (!box) return;
 
   let field = '';
 
-  // ------------------------------------------
-  // BOOLEAN → RADIO JA/NEIN
-  // ------------------------------------------
-
+  // BOOLEAN
   if (q.type === 'boolean') {
     field = `
       <label>
@@ -67,9 +68,7 @@ export function renderWizardStep() {
     `;
   }
 
-  // ------------------------------------------
   // SELECT
-  // ------------------------------------------
   else if (q.type === 'select') {
     field = `
       <select id="answerField">
@@ -78,140 +77,147 @@ export function renderWizardStep() {
     `;
   }
 
-  // ------------------------------------------
   // NUMBER
-  // ------------------------------------------
   else if (q.type === 'number') {
-    field = `<input type="number" id="answerField">`;
+    field = `<input type="number" id="answerField" />`;
   }
 
-  // ------------------------------------------
-  // DEFAULT → TEXT
-  // ------------------------------------------
+  // TEXT
   else {
-    field = `<input type="text" id="answerField">`;
+    field = `<input type="text" id="answerField" />`;
   }
 
-  // ------------------------------------------
   // RENDER
-  // ------------------------------------------
-
   box.innerHTML = `
-
     <div class="wizard-progress">
-      Frage ${wizardIndex + 1} von ${wizardQuestions.length}
+      Frage ${index + 1} von ${questions.length}
     </div>
 
     <div class="question-row">
-
-      <div class="question-title">
-        ${q.question || ''}
-      </div>
-
-      ${
-        q.explanation
-          ? `
-        <div class="question-explanation">
-          ${q.explanation}
-        </div>
-      `
-          : ''
-      }
-
-      <div class="question-field">
-        ${field}
-      </div>
-
+      <div class="question-title">${q.question || ''}</div>
+      ${q.explanation ? `<div class="question-explanation">${q.explanation}</div>` : ''}
+      <div class="question-field">${field}</div>
     </div>
 
     <div class="wizard-actions">
-
-      <button id="wizardPrev" ${wizardIndex === 0 ? 'disabled' : ''}>
-        Zurück
-      </button>
-
+      <button id="wizardPrev" ${index === 0 ? 'disabled' : ''}>Zurück</button>
       <button id="wizardNext">
-        ${wizardIndex === wizardQuestions.length - 1 ? 'Fertig' : 'Weiter'}
+        ${index === questions.length - 1 ? 'Fertig' : 'Weiter'}
       </button>
-
     </div>
-
   `;
 
-  // ------------------------------------------
-  // EVENTS
-  // ------------------------------------------
-
+  // NAV EVENTS
   document.getElementById('wizardPrev')?.addEventListener('click', prevQuestion);
   document.getElementById('wizardNext')?.addEventListener('click', nextQuestion);
+
+  // 🔥 LIVE EVENTS
+  attachLiveEvents(q);
 }
 
 // ===================================================
-// NEXT QUESTION
+// LIVE UPDATE
+// ===================================================
+
+let debounceTimer = null;
+
+function attachLiveEvents(q) {
+  if (!q) return;
+
+  const key = q.key;
+
+  // INPUT / SELECT
+  const field = document.getElementById('answerField');
+
+  if (field) {
+    field.addEventListener('input', (e) => {
+      liveUpdate(key, e.target.value);
+    });
+
+    field.addEventListener('change', (e) => {
+      liveUpdate(key, e.target.value);
+    });
+  }
+
+  // RADIO
+  const radios = document.querySelectorAll('input[name="answerField"]');
+
+  radios.forEach((r) => {
+    r.addEventListener('change', () => {
+      liveUpdate(key, r.value);
+    });
+  });
+}
+
+function liveUpdate(key, value) {
+  if (!key) return;
+
+  console.log('⚡ LIVE UPDATE', key, value);
+
+  setAnswer(key, value);
+
+  clearTimeout(debounceTimer);
+
+  debounceTimer = setTimeout(() => {
+    refreshOfferPreview();
+  }, 300);
+
+  monitorLog(`Live: ${key} → ${value}`);
+}
+
+// ===================================================
+// NEXT
 // ===================================================
 
 export async function nextQuestion() {
-  const wizardQuestions = getWizardQuestions();
-  const wizardIndex = getWizardIndex();
+  const questions = getWizardQuestions();
+  const index = getWizardIndex();
+  const q = questions[index];
 
-  const q = wizardQuestions[wizardIndex];
+  const key = q.key;
 
   let value = null;
 
-  // TEXT / SELECT / NUMBER
   const field = document.getElementById('answerField');
-  if (field) {
-    value = field.value;
-  }
+  if (field) value = field.value;
 
-  // RADIO überschreibt ggf.
   const radio = document.querySelector('input[name="answerField"]:checked');
-  if (radio) {
-    value = radio.value;
+  if (radio) value = radio.value;
+
+  if (key) {
+    setAnswer(key, value);
+    await refreshOfferPreview();
   }
 
-  // speichern
-  if (q?.key) {
-    setAnswer(q.key, value);
-    monitorLog(`Antwort: ${q.key} → ${value}`);
-  }
-
-  // nächste Frage
-  if (wizardIndex < wizardQuestions.length - 1) {
-    setWizardIndex(wizardIndex + 1);
+  if (index < questions.length - 1) {
+    setWizardIndex(index + 1);
     renderWizardStep();
-  }
-
-  // fertig
-  else {
+  } else {
     await finishWizard();
   }
 }
 
 // ===================================================
-// PREVIOUS QUESTION
+// PREV
 // ===================================================
 
 export function prevQuestion() {
-  const wizardIndex = getWizardIndex();
+  const index = getWizardIndex();
 
-  if (wizardIndex > 0) {
-    setWizardIndex(wizardIndex - 1);
+  if (index > 0) {
+    setWizardIndex(index - 1);
     renderWizardStep();
   }
 }
 
 // ===================================================
-// FINISH WIZARD
+// FINISH
 // ===================================================
 
 export async function finishWizard() {
   const project = getProject();
 
-  if (!project) {
-    console.warn('Kein Projekt vorhanden – Wizard beendet');
-    return;
-  }
+  if (!project) return;
 
   monitorLog('Wizard abgeschlossen');
 

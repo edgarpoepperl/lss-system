@@ -25,55 +25,54 @@
 
 <!-- PIPELINE -->
 <section class="pipeline">
-  <div class="pipeline-column" data-status="neu">
+  <div class="pipeline-column" data-status="new">
     <div class="pipeline-header">
       <h3>Neu</h3>
-      <span id="count-neu"></span>
+      <span id="count-new"></span>
     </div>
-    <div class="lead-list" id="col-neu"></div>
+    <div class="lead-list"></div>
   </div>
 
-  <div class="pipeline-column" data-status="analyse">
+  <div class="pipeline-column" data-status="analysis">
     <div class="pipeline-header">
       <h3>Analyse</h3>
-      <span id="count-analyse"></span>
+      <span id="count-analysis"></span>
     </div>
-    <div class="lead-list" id="col-analyse"></div>
+    <div class="lead-list"></div>
   </div>
 
-  <div class="pipeline-column" data-status="angebot">
+  <div class="pipeline-column" data-status="offer">
     <div class="pipeline-header">
       <h3>Angebot</h3>
-      <span id="count-angebot"></span>
+      <span id="count-offer"></span>
     </div>
-    <div class="lead-list" id="col-angebot"></div>
+    <div class="lead-list"></div>
   </div>
 
-  <div class="pipeline-column" data-status="gesendet">
+  <div class="pipeline-column" data-status="sent">
     <div class="pipeline-header">
       <h3>Gesendet</h3>
-      <span id="count-gesendet"></span>
+      <span id="count-sent"></span>
     </div>
-    <div class="lead-list" id="col-gesendet"></div>
+    <div class="lead-list"></div>
   </div>
 
-  <div class="pipeline-column" data-status="gewonnen">
+  <div class="pipeline-column" data-status="won">
     <div class="pipeline-header">
       <h3>Gewonnen</h3>
-      <span id="count-gewonnen"></span>
+      <span id="count-won"></span>
     </div>
-    <div class="lead-list" id="col-gewonnen"></div>
+    <div class="lead-list"></div>
   </div>
 
-  <div class="pipeline-column" data-status="verloren">
+  <div class="pipeline-column" data-status="lost">
     <div class="pipeline-header">
       <h3>Verloren</h3>
-      <span id="count-verloren"></span>
+      <span id="count-lost"></span>
     </div>
-    <div class="lead-list" id="col-verloren"></div>
+    <div class="lead-list"></div>
   </div>
 </section>
-
 <!-- MODAL -->
 <div id="leadModal" class="modal-overlay" style="display: none">
   <div class="modal">
@@ -131,9 +130,11 @@
       </div>
     </div>
 
+    <div id="leadsContainer"></div>
+
     <div class="modal-actions">
       <button id="startAnalysisBtn" onclick="startAnalysis()">Analyse starten</button>
-      <button id="btnOffer" class="btn-primary" onclick="generateOffer(1)" disabled>Angebot erstellen</button>
+      <button id="btnOffer" class="btn-primary" onclick="generateOffer()">Angebot erstellen</button>
     </div>
   </div>
 </div>

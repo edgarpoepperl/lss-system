@@ -1,6 +1,8 @@
 import { initDashboard } from './dashboard/init.js';
-import './dashboard/analysis.js'; // 🔥 DAS FEHLT
 
-document.addEventListener('DOMContentLoaded', () => {
+console.log('🔥 DASHBOARD BOOT');
+
+window.addEventListener('DOMContentLoaded', () => {
+  console.log('🔥 INIT DASHBOARD');
   initDashboard();
 });

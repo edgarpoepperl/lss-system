@@ -2,7 +2,7 @@ from database.session import SessionLocal
 from database.models import Module, Task, Role
 
 
-def build_project(categories):
+def build_project(categories, answers=None):
     db = SessionLocal()
 
     result = {
@@ -12,6 +12,8 @@ def build_project(categories):
         "total_cost": 0
     }
 
+    pages = int(answers.get("pages", 1)) if answers else 1
+    
     modules = db.query(Module).filter(Module.category.in_(categories)).all()
 
     for module in modules:

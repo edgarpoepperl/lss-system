@@ -67,7 +67,12 @@ export async function refreshOfferPreview() {
     // ------------------------------------------
 
     const btnOffer = document.getElementById('btnOffer');
-    if (btnOffer) btnOffer.disabled = false;
+
+    if (btnOffer) {
+      const total = Number(data.total || 0);
+
+      btnOffer.disabled = total <= 0;
+    }
 
     monitorLog(`Angebot berechnet → ${Number(data.total || 0).toFixed(2)} €`);
 
@@ -108,5 +113,42 @@ function updateOfferUI(data) {
 // ===================================================
 
 export async function generateOffer() {
-  await refreshOfferPreview();
+  window.generateOffer = generateOffer;
+  const leadId = getLeadId();
+
+  if (!leadId) {
+    console.warn('Kein Lead');
+    return;
+  }
+
+  const answers = getAnswers();
+
+  console.log('📤 GENERATE OFFER FINAL', answers);
+
+  const res = await fetch(`/offers/generate/${leadId}`, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json'
+    },
+    body: JSON.stringify({
+      answers: answers
+    })
+  });
+
+  if (!res.ok) {
+    const err = await res.text();
+    console.error('❌ FINAL OFFER ERROR', err);
+    return;
+  }
+
+  const data = await res.json();
+
+  console.log('✅ FINAL OFFER', data);
+
+  monitorLog('Angebot final erstellt');
+
+  // 👉 OPTIONAL: PDF öffnen
+  if (data.file) {
+    window.open(data.file, '_blank');
+  }
 }

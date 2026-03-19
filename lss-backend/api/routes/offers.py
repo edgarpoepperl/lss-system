@@ -1,4 +1,4 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, HTTPException, Body
 from sqlalchemy.orm import Session
 
 from database.session import SessionLocal
@@ -8,97 +8,137 @@ from engines.intent_engine import detect_intent
 from engines.project_engine import build_project
 from services.offer_service import generate_offer
 from services.pdf_service import generate_offer_pdf
+from datetime import datetime
 
 router = APIRouter()
 
 
 @router.post("/generate/{lead_id}")
-def generate_offer_from_lead(lead_id: int):
-
-    print("\n=== START OFFER GENERATION ===")
+def generate_offer_from_lead(
+    lead_id: int,
+    payload: dict = Body(default={})
+):
+    print("\n==============================")
+    print("🚀 START OFFER GENERATION")
+    print("==============================")
 
     db: Session = SessionLocal()
 
     try:
-        # -------------------------
+        # --------------------------------------------------
         # 1. LEAD LADEN
-        # -------------------------
+        # --------------------------------------------------
         lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
         if not lead:
-            print("❌ Lead nicht gefunden")
             raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
-        print(f"✅ Lead gefunden: {lead.id} | {lead.name}")
+        print(f"✅ Lead geladen: {lead.id} | {lead.name}")
 
-        # -------------------------
-        # 2. INTENT ERKENNEN
-        # -------------------------
+        # --------------------------------------------------
+        # 2. ANSWERS
+        # --------------------------------------------------
+        answers = payload.get("answers", {}) or {}
+        print("📩 ANSWERS:", answers)
+
+        # --------------------------------------------------
+        # 3. INTENT ERKENNEN
+        # --------------------------------------------------
         intent_data = detect_intent(lead.message or "")
-        print("🧠 INTENT:", intent_data)
-
         categories = intent_data.get("categories", [])
 
         if not categories:
-            print("⚠️ Keine Kategorien erkannt")
             raise HTTPException(status_code=400, detail="Keine Kategorien erkannt")
 
-        # -------------------------
-        # 3. PROJEKT BAUEN
-        # -------------------------
-        project = build_project(categories)
-        print("📦 PROJEKT:", project)
+        print("🧠 CATEGORIES:", categories)
 
-        if not project["tasks"]:
-            print("⚠️ Keine Tasks gefunden")
-            raise HTTPException(status_code=400, detail="Keine Tasks im Projekt")
+        # --------------------------------------------------
+        # 4. PROJEKT ERZEUGEN
+        # --------------------------------------------------
+        project = build_project(categories, answers)
 
-        # -------------------------
-        # 4. ANGEBOT GENERIEREN
-        # -------------------------
-        offer = generate_offer(project)
-        print("💰 OFFER:", offer)
+        if not project:
+            raise HTTPException(status_code=500, detail="Projekt konnte nicht erstellt werden")
 
-        # -------------------------
-        # 5. META DATEN
-        # -------------------------
-        company = {
-            "name": "Edgar Pöpperl",
-            "address": "Musterstraße 1\n12345 Musterstadt",
-            "logo": None
-        }
+        tasks = project.get("tasks", []) or []
+        print(f"📦 TASKS: {len(tasks)}")
 
-        meta = {
-            "title": "Angebot Website & SEO",
-            "intro": "Vielen Dank für Ihre Anfrage.",
-            "outro": "Wir freuen uns auf die Zusammenarbeit.",
-            "customer_name": lead.name or "Unbekannt",
-            "date": str(lead.created_at.date()) if lead.created_at else "-"
-        }
+        # --------------------------------------------------
+        # 5. ANGEBOT BERECHNEN
+        # --------------------------------------------------
+        offer = generate_offer(project, answers)
 
-        # -------------------------
-        # 6. PDF ERSTELLEN
-        # -------------------------
-        filename = f"./static/angebot_{lead.id}.pdf"
+        if not offer:
+            raise HTTPException(status_code=500, detail="Angebot konnte nicht erstellt werden")
 
-        print("📄 PDF PATH:", filename)
+        print("💰 TOTAL:", offer.get("total"))
 
-        generate_offer_pdf(offer, company, meta, filename)
+        # --------------------------------------------------
+        # 6. ITEMS FLATTEN (für Frontend)
+        # --------------------------------------------------
+        items = []
 
-        print("✅ PDF ERSTELLT")
+        for pos in offer.get("positions", []):
+            for t in pos.get("tasks", []):
+                items.append({
+                    "name": t.get("task", "Unbekannt"),
+                    "price": t.get("cost", 0)
+                })
 
-        # -------------------------
-        # 7. RESPONSE
-        # -------------------------
-        return {
+        print(f"📋 ITEMS: {len(items)}")
+
+        # --------------------------------------------------
+        # 7. PDF GENERIEREN
+        # --------------------------------------------------
+        file_path = None
+
+        try:
+            print("📄 STARTE PDF GENERIERUNG...")
+
+            filename = f"./static/angebot_{lead.id}.pdf"
+
+            generate_offer_pdf(
+                offer=offer,
+                company={
+                    "name": "Edgar Poepperl",
+                    "address": "Birkenstraße 13\n156581 Kurtscheid"
+                },
+                meta={
+                    "title": "Angebot Website & SEO",
+                    "intro": "Vielen Dank für Ihre Anfrage. Auf Basis Ihrer Angaben haben wir ein individuelles Angebot für Sie erstellt.",
+                    "outro": "Wir freuen uns auf die Zusammenarbeit. Bei Fragen stehen wir jederzeit zur Verfügung. Alle Preise verstehen sich zzgl. der gesetzlichen MwSt.",
+                    "customer_name": lead.name or "Unbekannt",
+                    "date": datetime.now().strftime("%d.%m.%Y")
+                },
+                filename=filename
+            )
+
+            file_path = f"/static/angebot_{lead.id}.pdf"
+
+            print("✅ PDF ERFOLGREICH ERSTELLT:", file_path)
+
+        except Exception as pdf_error:
+            print("❌ PDF FEHLER:", str(pdf_error))
+
+        # --------------------------------------------------
+        # 8. RESPONSE
+        # --------------------------------------------------
+        response = {
             "success": True,
-            "lead_id": lead.id,
-            "file": f"/static/angebot_{lead.id}.pdf",
-            "total": offer.get("total", 0)
+            "items": items,
+            "total": offer.get("total", 0),
+            "file": file_path
         }
+
+        print("📤 RESPONSE:", response)
+
+        return response
+
+    except HTTPException as http_err:
+        raise http_err
 
     except Exception as e:
-        print("❌ FEHLER:", str(e))
+        print("❌ SERVER ERROR:", str(e))
         raise HTTPException(status_code=500, detail=str(e))
 
     finally:

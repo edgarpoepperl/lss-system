@@ -23,7 +23,7 @@ class Lead(Base):
     category = Column(String)
     score = Column(Integer)
 
-    status = Column(String, default="neu")
+    status = Column(String, default="new")
 
     created_at = Column(DateTime, default=datetime.datetime.utcnow)
 

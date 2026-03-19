@@ -56,7 +56,7 @@ export function renderAnalysis(data) {
   // -------------------------------
 
   if (data && data.project) {
-    setStatus('Analyse abgeschlossen');
+    setStatus('Analyse abgeschlossen – bitte die Fragen beantworten.');
   }
 
   // -------------------------------
@@ -208,6 +208,18 @@ export async function startAnalysis() {
     if (data.questions && data.questions.length && data.project) {
       renderQuestions(data.questions);
     }
+    // 🔥 KEYS FIXEN
+    data.questions = (data.questions || []).map((q) => {
+      if (!q.key) {
+        if (q.question.includes('Website')) q.key = 'website';
+        else if (q.question.includes('SEO')) q.key = 'seo';
+        else if (q.question.includes('Seiten')) q.key = 'pages';
+        else q.key = q.id; // fallback
+      }
+
+      return q;
+    });
+    renderQuestions(data.questions);
 
     await loadTrace();
 
