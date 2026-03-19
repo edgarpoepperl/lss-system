@@ -10,16 +10,14 @@ from services.question_engine import load_project_questions
 
 from engines.lead_state_engine import next_state_after_analysis
 from engines.catalog_engine import load_services
-
-from core.trace_logger import trace_step
 from engines.explanation_engine import build_explanation
-
+from engines.lead_scoring import calculate_score
 
 router = APIRouter()
 
 
 # =========================================================
-# HELPER: PROJECT KEY MAPPING
+# HELPER
 # =========================================================
 
 def get_project_key(project_name: str) -> str:
@@ -30,7 +28,7 @@ def get_project_key(project_name: str) -> str:
 
 
 # =========================================================
-# LEAD ANALYSE STARTEN
+# ANALYSE
 # =========================================================
 
 @router.post("/analyze-lead/{lead_id}")
@@ -46,18 +44,21 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         if not lead:
             raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
+        print("\n==============================")
+        print("🚀 ANALYSE START")
+        print("==============================")
+
         print("LEAD:", lead.id, lead.message)
 
         # -------------------------------------------------
-        # 2. ANALYSE LADEN ODER ERSTELLEN
+        # 2. ANALYSE (IMMER SICHERSTELLEN)
         # -------------------------------------------------
 
         if lead.analysis:
             analysis = lead.analysis
-            print("EXISTING ANALYSIS:", analysis)
-
+            print("📂 EXISTING ANALYSIS")
         else:
-            print("STARTE ANALYSE...")
+            print("🧠 STARTE NEUE ANALYSE")
 
             db.execute(
                 text("""
@@ -68,84 +69,73 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
                 {"lead_id": lead_id}
             )
 
-            # 🔥 HIER KRACHT ES MEIST
-            try:
-                analysis = analyze_lead_v2(
-                    lead.message or "",
-                    db=db,
-                    lead_id=lead_id
-                )
-            except Exception as e:
-                print("🔥 ANALYSE ROUTE CRASH:", e)
-                raise HTTPException(status_code=500, detail=str(e))
-
-            print("ANALYSIS RESULT:", analysis)
+            analysis = analyze_lead_v2(
+                lead.message or "",
+                db=db,
+                lead_id=lead_id
+            )
 
             if not isinstance(analysis, dict):
                 raise Exception("Analyse ist kein Dict!")
 
-            project_key = get_project_key(analysis.get("project"))
-
-            # -------------------------------------------------
-            # DECISION ENGINE
-            # -------------------------------------------------
-
-            # -------------------------------------------------
-            # DECISION ENGINE (DEAKTIVIERT)
-            # -------------------------------------------------
-
-            print("⚠️ Decision Engine deaktiviert")
-
-            item_ids = []
-
-            # -------------------------------------------------
-            # SERVICES LADEN
-            # -------------------------------------------------
-
-            items = load_services(item_ids) or []
-            print("ITEMS:", items)
-
-            # -------------------------------------------------
-            # PHASEN
-            # -------------------------------------------------
-
-            print("⚠️ Phasen deaktiviert")
-            phases = []
-            print("PHASES:", phases)
-
-            # -------------------------------------------------
-            # PREIS (SAFE)
-            # -------------------------------------------------
-
-            total = sum((item or {}).get("price", 0) for item in items)
-            print("TOTAL:", total)
-
-            # -------------------------------------------------
-            # EXPLANATION
-            # -------------------------------------------------
-
-            explanations = build_explanation(analysis, item_ids) or []
-            print("EXPLANATIONS:", explanations)
-
-            # -------------------------------------------------
-            # UPDATE
-            # -------------------------------------------------
-
-            analysis.update({
-                "items": items,
-                "phases": list(dict.fromkeys(phases)),
-                "modules": list(dict.fromkeys(phases)),
-                "total": round(total, 2),
-                "explanations": explanations
-            })
-
             lead.analysis = analysis
-            lead.status = next_state_after_analysis()
 
-            db.commit()
+        print("📊 ANALYSIS:", analysis)
 
         # -------------------------------------------------
-        # 3. FRAGEN
+        # 3. SERVICES / PROJEKT DATEN
+        # -------------------------------------------------
+
+        print("⚠️ Decision Engine deaktiviert")
+
+        item_ids = []
+
+        items = load_services(item_ids) or []
+        phases = []
+
+        total = sum((item or {}).get("price", 0) for item in items)
+        explanations = build_explanation(analysis, item_ids) or []
+
+        analysis.update({
+            "items": items,
+            "phases": list(dict.fromkeys(phases)),
+            "modules": list(dict.fromkeys(phases)),
+            "total": round(total, 2),
+            "explanations": explanations
+        })
+
+        # -------------------------------------------------
+        # 4. SCORE (IMMER!!!)
+        # -------------------------------------------------
+
+        try:
+            score = calculate_score(
+                message=lead.message or "",
+                analysis=analysis
+            )
+        except Exception as e:
+            print("⚠️ SCORE ERROR:", e)
+            score = 0
+
+        lead.score = score
+        analysis["score"] = score
+
+        print("🎯 FINAL SCORE:", score)
+
+        # -------------------------------------------------
+        # 5. STATUS
+        # -------------------------------------------------
+
+        lead.status = next_state_after_analysis()
+
+        # -------------------------------------------------
+        # 6. SAVE
+        # -------------------------------------------------
+
+        db.commit()
+
+        # -------------------------------------------------
+        # 7. FRAGEN
         # -------------------------------------------------
 
         project_key = get_project_key(analysis.get("project"))
@@ -158,18 +148,22 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
 
         analysis["questions"] = questions
 
+        # -------------------------------------------------
+        # DONE
+        # -------------------------------------------------
+
         return analysis
 
     except Exception as e:
         print("🔥 ANALYSE CRASH:", str(e))
         raise HTTPException(status_code=500, detail=str(e))
+
+
 # =========================================================
-# DEBUG ANALYSE
+# DEBUG
 # =========================================================
 
 @router.post("/debug-analysis-v2")
 def debug_analysis(data: dict):
-
     message = data.get("message", "")
-
     return analyze_lead_v2(message)

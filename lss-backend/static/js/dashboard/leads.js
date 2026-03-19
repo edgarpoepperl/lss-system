@@ -35,7 +35,16 @@ export async function loadLeads() {
     }
 
     const card = document.createElement('div');
-    card.className = 'lead-card';
+
+    let scoreClass = 'score-cold';
+
+    if (lead.score >= 70) {
+      scoreClass = 'score-hot';
+    } else if (lead.score >= 40) {
+      scoreClass = 'score-warm';
+    }
+
+    card.className = `lead-card ${scoreClass}`;
     card.draggable = true;
 
     card.dataset.id = lead.id;
@@ -45,6 +54,7 @@ export async function loadLeads() {
       <div class="lead-name">${lead.name}</div>
       <div class="lead-email">${lead.email}</div>
       <div class="lead-message">${lead.message}</div>
+      <div class="lead-score">Score: ${lead.score || 0}</div>
     `;
 
     // 👉 DRAG

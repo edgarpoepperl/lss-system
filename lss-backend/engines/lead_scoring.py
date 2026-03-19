@@ -1,44 +1,34 @@
-def calculate_score(message):
-
-    message = message.lower()
-
+def calculate_score(message: str = "", analysis: dict = None):
     score = 0
 
+    message = (message or "").lower()
+
+    # ----------------------------------
+    # INTENT (Keywords)
+    # ----------------------------------
+
     if "website" in message:
-        score += 25
-
-    if "shop" in message or "onlineshop" in message:
-        score += 35
-
-    if "landingpage" in message:
-        score += 20
+        score += 30
 
     if "seo" in message:
-        score += 20
+        score += 30
 
-    if "google" in message or "ads" in message:
-        score += 10
+    if "shop" in message or "onlineshop" in message:
+        score += 40
 
-    if "marketing" in message:
-        score += 10
+    # ----------------------------------
+    # ANALYSE
+    # ----------------------------------
 
-    if "branding" in message:
-        score += 15
+    if analysis:
+        needs = analysis.get("needs", [])
+        score += len(needs) * 10
 
-    if "logo" in message:
-        score += 10
+        confidence = analysis.get("confidence", 0)
+        score += int(confidence * 30)
 
-    if "flyer" in message:
-        score += 5
+    # ----------------------------------
+    # LIMIT
+    # ----------------------------------
 
-    if "dringend" in message or "schnell" in message:
-        score += 10
-
-
-    # SKALIERUNG AUF 100
-    score = int((score / 55) * 100)
-
-    if score > 100:
-        score = 100
-
-    return score
+    return min(score, 100)
