@@ -3,10 +3,18 @@ import { renderQuestions } from './wizard.js';
 import { loadTrace } from './trace.js';
 import { monitorLog } from './monitor.js';
 
+// =========================================================
+// STATE
+// =========================================================
+
 let analysisRunning = false;
 
+export function isAnalysisRunning() {
+  return analysisRunning;
+}
+
 // =========================================================
-// UI STATE HANDLING
+// UI HELPERS (WICHTIG!)
 // =========================================================
 
 function setStatus(text) {
@@ -51,18 +59,12 @@ export function renderAnalysis(data) {
   const priceEl = document.getElementById('analysisPrice');
   const explanationEl = document.getElementById('analysisExplanation');
 
-  // -------------------------------
+  if (!data) return;
+
   // STATUS
-  // -------------------------------
+  setStatus('Analyse abgeschlossen');
 
-  if (data && data.project) {
-    setStatus('Analyse abgeschlossen – bitte die Fragen beantworten.');
-  }
-
-  // -------------------------------
-  // ERKLÄRUNG
-  // -------------------------------
-
+  // ERKLÄRUNGEN
   if (explanationEl) {
     explanationEl.innerHTML = '';
 
@@ -73,18 +75,12 @@ export function renderAnalysis(data) {
     });
   }
 
-  // -------------------------------
   // PROJEKT
-  // -------------------------------
-
   if (projectEl) {
     projectEl.innerHTML = `<b>Projekt:</b> ${data.project || 'Unbekannt'}`;
   }
 
-  // -------------------------------
   // MODULE
-  // -------------------------------
-
   if (modulesEl) {
     modulesEl.innerHTML = '';
 
@@ -95,10 +91,7 @@ export function renderAnalysis(data) {
     });
   }
 
-  // -------------------------------
   // ITEMS
-  // -------------------------------
-
   if (itemsEl) {
     itemsEl.innerHTML = '';
 
@@ -109,14 +102,11 @@ export function renderAnalysis(data) {
     });
   }
 
-  // -------------------------------
   // PHASEN
-  // -------------------------------
-
   if (phasesEl) {
     phasesEl.innerHTML = '';
 
-    const phases = data.project_phases || data.phases || [];
+    const phases = data.phases || [];
 
     phases.forEach((p) => {
       const div = document.createElement('div');
@@ -125,10 +115,7 @@ export function renderAnalysis(data) {
     });
   }
 
-  // -------------------------------
   // PREIS
-  // -------------------------------
-
   if (priceEl) {
     priceEl.innerHTML = `<b>Projektpreis:</b> ${Number(data.total || 0).toFixed(2)} €`;
   }
@@ -142,12 +129,12 @@ export async function startAnalysis() {
   const leadId = getLeadId();
 
   if (!leadId) {
-    console.warn('Keine Lead-ID');
+    console.warn('❌ Keine Lead-ID');
     return;
   }
 
   if (analysisRunning) {
-    console.warn('Analyse läuft bereits');
+    console.warn('⚠️ Analyse läuft bereits');
     return;
   }
 
@@ -157,7 +144,7 @@ export async function startAnalysis() {
   setStatus('Analyse läuft...');
   monitorLog('Analyse gestartet');
 
-  console.log('ANALYSE START');
+  console.log('🚀 ANALYSE START', leadId);
 
   try {
     const res = await fetch(`/analyze-lead/${leadId}`, {
@@ -165,36 +152,37 @@ export async function startAnalysis() {
     });
 
     if (!res.ok) {
-      console.error('Analyse fehlgeschlagen', res.status);
+      console.error('❌ ANALYSE HTTP ERROR:', res.status);
 
       setButton('error');
       setStatus(`Fehler (${res.status})`);
-
       monitorLog(`Analyse fehlgeschlagen (${res.status})`);
 
       return;
     }
 
-    // -------------------------------
-    // RESPONSE PARSEN
-    // -------------------------------
+    const data = await res.json();
 
-    const text = await res.text();
+    console.log('✅ ANALYSE RESULT:', data);
 
-    let data;
-
-    try {
-      data = JSON.parse(text);
-    } catch (e) {
-      console.error('KEIN JSON! Server Response:', text);
-
-      setButton('error');
-      setStatus('Serverfehler (kein JSON)');
-
+    if (!data || typeof data !== 'object') {
+      console.error('❌ ANALYSIS UNGÜLTIG', data);
       return;
     }
 
-    console.log('ANALYSE RESULT', data);
+    // -------------------------------
+    // QUESTIONS FIX
+    // -------------------------------
+
+    data.questions = (data.questions || []).map((q) => {
+      if (!q.key) {
+        if (q.question?.includes('Website')) q.key = 'website';
+        else if (q.question?.includes('SEO')) q.key = 'seo';
+        else if (q.question?.includes('Seiten')) q.key = 'pages';
+        else q.key = q.id;
+      }
+      return q;
+    });
 
     monitorLog(`Projekt erkannt: ${data.project || 'Unbekannt'}`);
 
@@ -205,27 +193,15 @@ export async function startAnalysis() {
     setAnalysis(data);
     renderAnalysis(data);
 
-    if (data.questions && data.questions.length && data.project) {
+    if (data.questions.length) {
       renderQuestions(data.questions);
     }
-    // 🔥 KEYS FIXEN
-    data.questions = (data.questions || []).map((q) => {
-      if (!q.key) {
-        if (q.question.includes('Website')) q.key = 'website';
-        else if (q.question.includes('SEO')) q.key = 'seo';
-        else if (q.question.includes('Seiten')) q.key = 'pages';
-        else q.key = q.id; // fallback
-      }
-
-      return q;
-    });
-    renderQuestions(data.questions);
 
     await loadTrace();
 
     setButton('done');
   } catch (err) {
-    console.error('ANALYSE EXCEPTION', err);
+    console.error('🔥 ANALYSE EXCEPTION', err);
 
     setButton('error');
     setStatus('Technischer Fehler');
@@ -235,6 +211,3 @@ export async function startAnalysis() {
     analysisRunning = false;
   }
 }
-
-// GLOBAL (für onclick im HTML)
-window.startAnalysis = startAnalysis;

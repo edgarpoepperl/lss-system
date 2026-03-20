@@ -1,3 +1,7 @@
+// ===================================================
+// GLOBAL STATE
+// ===================================================
+
 const state = {
   currentLeadId: null,
 
@@ -13,6 +17,9 @@ const state = {
   currentAnalysisPrice: 0
 };
 
+// OPTIONAL DEBUG ACCESS
+window.__STATE__ = state;
+
 // ===================================================
 // LEAD
 // ===================================================
@@ -22,6 +29,11 @@ export function getLeadId() {
 }
 
 export function setLeadId(id) {
+  if (!id) {
+    console.warn('❌ SET LEAD ohne ID');
+    return;
+  }
+
   console.log('🆕 SET LEAD:', id);
 
   state.currentLeadId = id;
@@ -65,13 +77,16 @@ export function getAnalysis() {
 export function setAnalysis(data) {
   console.log('📊 SET ANALYSIS:', data);
 
-  state.analysis = data || null;
-
-  if (data) {
-    state.currentProject = data.project || null;
-    state.currentItems = data.items || [];
-    state.currentAnalysisPrice = Number(data.total || 0);
+  if (!data || typeof data !== 'object') {
+    state.analysis = null;
+    return;
   }
+
+  state.analysis = data;
+
+  state.currentProject = data.project || null;
+  state.currentItems = data.items || [];
+  state.currentAnalysisPrice = Number(data.total || 0);
 }
 
 export function getProject() {
@@ -79,16 +94,15 @@ export function getProject() {
 }
 
 export function setProject(project) {
-  state.currentProject = project;
+  state.currentProject = project || null;
 }
 
 // ===================================================
-// ANSWERS (WICHTIG!)
+// ANSWERS
 // ===================================================
 
 export function getAnswers() {
-  console.log('📦 GET ANSWERS:', state.answers);
-  return state.answers;
+  return state.answers || {};
 }
 
 export function setAnswer(key, value) {
@@ -107,19 +121,19 @@ export function setAnswer(key, value) {
 // ===================================================
 
 export function getWizardQuestions() {
-  return state.wizardQuestions;
+  return state.wizardQuestions || [];
 }
 
 export function setWizardQuestions(q) {
-  state.wizardQuestions = q || [];
+  state.wizardQuestions = Array.isArray(q) ? q : [];
 }
 
 export function getWizardIndex() {
-  return state.wizardIndex;
+  return state.wizardIndex || 0;
 }
 
 export function setWizardIndex(i) {
-  state.wizardIndex = i;
+  state.wizardIndex = Number(i || 0);
 }
 
 // ===================================================
@@ -127,15 +141,15 @@ export function setWizardIndex(i) {
 // ===================================================
 
 export function getItems() {
-  return state.currentItems;
+  return state.currentItems || [];
 }
 
 export function setItems(items) {
-  state.currentItems = items || [];
+  state.currentItems = Array.isArray(items) ? items : [];
 }
 
 export function getPrice() {
-  return state.currentAnalysisPrice;
+  return Number(state.currentAnalysisPrice || 0);
 }
 
 export function setPrice(price) {

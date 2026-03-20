@@ -30,8 +30,6 @@ export function openLeadModal(lead) {
   // ANALYSE RESET
   // -------------------------------
 
-  setAnalysis(null);
-
   document.getElementById('analysisProject')?.replaceChildren();
   document.getElementById('analysisModules')?.replaceChildren();
   document.getElementById('analysisItems')?.replaceChildren();
