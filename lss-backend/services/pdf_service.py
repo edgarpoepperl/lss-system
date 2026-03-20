@@ -1,6 +1,8 @@
 from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Image
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
+import os
+from datetime import datetime
 
 
 # --------------------------------------------------
@@ -25,12 +27,28 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     elements = []
 
     # --------------------------------------------------
-    # LOGO
+    # DEFAULTS (verhindert deine bisherigen Fehler)
     # --------------------------------------------------
 
-    if company.get("logo"):
-        elements.append(Image(company["logo"], width=4*cm, height=2*cm))
-        elements.append(Spacer(1, 12))
+    company = company or {}
+    meta = meta or {}
+
+    meta.setdefault("date", datetime.now().strftime("%d.%m.%Y"))
+    meta.setdefault("title", "Angebot")
+    meta.setdefault("customer_name", "Unbekannt")
+
+    # --------------------------------------------------
+    # LOGO (FIX: SVG wird ignoriert → optional PNG nutzen)
+    # --------------------------------------------------
+
+    logo_path = company.get("logo") or "./static/logo/epoe_logo.png"
+
+    if os.path.exists(logo_path):
+        try:
+            elements.append(Image(logo_path, width=5 * cm, height=1 * cm))
+            elements.append(Spacer(1, 12))
+        except:
+            pass
 
     # --------------------------------------------------
     # FIRMA
@@ -44,15 +62,15 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     # META
     # --------------------------------------------------
 
-    elements.append(Paragraph(f"Kunde: {meta.get('customer_name', 'Unbekannt')}", styles["Normal"]))
-    elements.append(Paragraph(f"Datum: {meta.get('date', '-')}", styles["Normal"]))
+    elements.append(Paragraph(f"Kunde: {meta.get('customer_name')}", styles["Normal"]))
+    elements.append(Paragraph(f"Datum: {meta.get('date')}", styles["Normal"]))
     elements.append(Spacer(1, 12))
 
     # --------------------------------------------------
     # TITEL
     # --------------------------------------------------
 
-    elements.append(Paragraph(meta.get("title", "Angebot"), styles["Title"]))
+    elements.append(Paragraph(f"<b>{meta.get('title')}</b>", styles["Title"]))
     elements.append(Spacer(1, 12))
 
     # --------------------------------------------------
@@ -60,7 +78,7 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     # --------------------------------------------------
 
     if meta.get("intro"):
-        elements.append(Paragraph(meta["intro"], styles["Normal"]))
+        elements.append(Paragraph(f"<i>{meta.get('intro')}</i>", styles["Normal"]))
         elements.append(Spacer(1, 12))
 
     # --------------------------------------------------
@@ -68,29 +86,27 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     # --------------------------------------------------
 
     for pos in offer.get("positions", []):
+
+        pos_title = pos.get("title", "")
         pos_total = format_price(pos.get("total", 0))
 
-        elements.append(
-            Paragraph(f"<b>{pos.get('title', '')}</b>: {pos_total}", styles["Normal"])
-        )
-        elements.append(Spacer(1, 6))
+        # Titel
+        elements.append(Paragraph(f"<b>{pos_title}</b>", styles["Heading3"]))
+        elements.append(Spacer(1, 4))
 
+        # Positionspreis
+        elements.append(Paragraph(f"Gesamt: {pos_total}", styles["Normal"]))
+        elements.append(Spacer(1, 8))
+
+        # Tasks
         for t in pos.get("tasks", []):
 
-            # ----------------------------------
-            # SAFE VALUES
-            # ----------------------------------
-
+            task_name = t.get("task", "")
             hours = t.get("hours") or 0
             rate_val = t.get("rate") or 0
             cost_val = t.get("cost") or 0
 
-            task_name = t.get("task", "")
-
-            # ----------------------------------
             # SAFE CAST
-            # ----------------------------------
-
             try:
                 hours = float(hours)
             except:
@@ -103,21 +119,17 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
 
             cost = format_price(cost_val)
 
-            # ----------------------------------
-            # LOGIK
-            # ----------------------------------
-
+            # LOGIK (kein 0h × 0€ Müll mehr)
             if hours > 0 and rate_val > 0:
                 rate = format_price(rate_val)
                 line = f"- {task_name} ({int(hours)}h × {rate} = {cost})"
             else:
                 line = f"- {task_name}: {cost}"
 
-            # ----------------------------------
-            # OUTPUT
-            # ----------------------------------
-
             elements.append(Paragraph(line, styles["Normal"]))
+            elements.append(Spacer(1, 4))
+
+        elements.append(Spacer(1, 12))
 
     # --------------------------------------------------
     # GESAMT
@@ -125,9 +137,14 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
 
     total = format_price(offer.get("total", 0))
 
+    elements.append(Spacer(1, 10))
     elements.append(
-        Paragraph(f"<b>Gesamt: {total}</b>", styles["Heading2"])
+        Paragraph(
+            f"<font size=14><b>Gesamtpreis: {total}</b></font>",
+            styles["Heading2"]
+        )
     )
+
     elements.append(Spacer(1, 20))
 
     # --------------------------------------------------
@@ -135,45 +152,12 @@ def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     # --------------------------------------------------
 
     if meta.get("outro"):
-        elements.append(Paragraph(meta["outro"], styles["Normal"]))
+        elements.append(Paragraph(meta.get("outro"), styles["Normal"]))
+
+    # --------------------------------------------------
+    # BUILD
+    # --------------------------------------------------
 
     doc.build(elements)
 
     return filename
-
-
-# --------------------------------------------------
-# TEST
-# --------------------------------------------------
-
-if __name__ == "__main__":
-    test_offer = {
-        "positions": [
-            {
-                "title": "Test Modul",
-                "tasks": [
-                    {"task": "Test Task", "hours": 2, "rate": 100, "cost": 200}
-                ],
-                "total": 200
-            }
-        ],
-        "total": 200
-    }
-
-    company = {
-        "name": "Test Firma",
-        "address": "Teststraße 1",
-        "logo": None
-    }
-
-    meta = {
-        "customer_name": "Max Mustermann",
-        "date": "18.03.2026",
-        "title": "Test Angebot",
-        "intro": "Einleitung",
-        "outro": "Abschluss"
-    }
-
-    print("STARTE PDF TEST")
-    generate_offer_pdf(test_offer, company, meta, "./static/test.pdf")
-    print("PDF TEST FERTIG")
