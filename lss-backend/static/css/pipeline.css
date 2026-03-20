@@ -75,6 +75,7 @@
     transition: all 0.25s ease;
     position: relative;
     overflow: hidden;
+    cursor: pointer;
 }
 
 /* Hover = lebt */
@@ -173,4 +174,67 @@
 .lead-card.dragging {
     opacity: 0.5;
     transform: rotate(2deg) scale(1.05);
+}
+
+/* HEADER */
+.lead-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 6px;
+}
+
+/* BADGE */
+.lead-badge {
+    font-size: 11px;
+    font-weight: bold;
+    padding: 3px 8px;
+    border-radius: 20px;
+}
+
+/* HOT 
+.lead-card.score-hot .lead-badge {
+    background: #ff3b3b;
+    color: white;
+}*/
+
+/* WARM */
+.lead-card.score-warm .lead-badge {
+    background: #ff9800;
+    color: white;
+}
+
+/* COLD */
+.lead-card.score-cold .lead-badge {
+    background: #3b82f6;
+    color: white;
+}
+
+/* SCORE BIG */
+.lead-score {
+    font-size: 14px;
+    font-weight: 600;
+}
+
+/* FOOTER */
+.lead-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+}
+
+.lead-card.score-hot {
+    transform: scale(1.02);
+}
+
+.lead-card.score-warm {
+    opacity: 0.95;
+}
+
+.lead-card.score-cold {
+    opacity: 0.85;
+}
+
+.lead-open-btn {
+    margin-left: auto;
 }

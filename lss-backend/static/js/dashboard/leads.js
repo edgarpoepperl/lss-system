@@ -21,11 +21,16 @@ export async function loadLeads() {
     verloren: 'lost'
   };
 
+  // 👉 SORTIERUNG NACH SCORE (🔥 WICHTIG)
+  leads.sort((a, b) => (b.score || 0) - (a.score || 0));
+
   leads.forEach((lead) => {
     let status = lead.status || 'new';
     status = map[status] || status;
 
-    console.log('👉 LEAD:', lead.name, 'STATUS:', status);
+    const score = lead.score ?? 0;
+
+    console.log('👉 LEAD:', lead.name, 'STATUS:', status, 'SCORE:', score);
 
     const column = document.querySelector(`.pipeline-column[data-status="${status}"] .lead-list`);
 
@@ -36,11 +41,14 @@ export async function loadLeads() {
 
     const card = document.createElement('div');
 
+    // ----------------------------------
+    // SCORE LOGIK
+    // ----------------------------------
     let scoreClass = 'score-cold';
 
-    if (lead.score >= 70) {
+    if (score >= 80) {
       scoreClass = 'score-hot';
-    } else if (lead.score >= 40) {
+    } else if (score >= 50) {
       scoreClass = 'score-warm';
     }
 
@@ -50,14 +58,28 @@ export async function loadLeads() {
     card.dataset.id = lead.id;
     card.dataset.status = status;
 
+    // ----------------------------------
+    // UI (NEU)
+    // ----------------------------------
+
     card.innerHTML = `
-      <div class="lead-name">${lead.name}</div>
-      <div class="lead-email">${lead.email}</div>
-      <div class="lead-message">${lead.message}</div>
-      <div class="lead-score">Score: ${lead.score || 0}</div>
+      <div class="lead-header">
+        <div class="lead-title">${lead.name || 'Unbekannt'}</div>
+      </div>
+
+      <div class="lead-message">
+        ${lead.message || ''}
+      </div>
+
+      <div class="lead-footer">
+        <div class="lead-score">Score: ${score}</div>
+      </div>
     `;
 
-    // 👉 DRAG
+    // ----------------------------------
+    // DRAG
+    // ----------------------------------
+
     card.addEventListener('dragstart', (e) => {
       e.dataTransfer.setData('text/plain', lead.id);
       card.classList.add('dragging');
@@ -67,9 +89,9 @@ export async function loadLeads() {
       card.classList.remove('dragging');
     });
 
-    // 👉 CLICK
     card.addEventListener('click', () => {
       window.openLeadModal(lead);
+      lead.sort;
     });
 
     column.appendChild(card);

@@ -3,56 +3,148 @@ from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.lib.units import cm
 
 
+# --------------------------------------------------
+# FORMATIERUNG €
+# --------------------------------------------------
+
+def format_price(value: float) -> str:
+    try:
+        return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
+    except:
+        return "0,00 €"
+
+
+# --------------------------------------------------
+# PDF GENERATOR
+# --------------------------------------------------
+
 def generate_offer_pdf(offer, company, meta, filename="angebot.pdf"):
     doc = SimpleDocTemplate(filename)
     styles = getSampleStyleSheet()
 
     elements = []
 
+    # --------------------------------------------------
     # LOGO
+    # --------------------------------------------------
+
     if company.get("logo"):
         elements.append(Image(company["logo"], width=4*cm, height=2*cm))
         elements.append(Spacer(1, 12))
 
+    # --------------------------------------------------
     # FIRMA
-    elements.append(Paragraph(f"<b>{company['name']}</b>", styles["Normal"]))
-    elements.append(Paragraph(company["address"], styles["Normal"]))
+    # --------------------------------------------------
+
+    elements.append(Paragraph(f"<b>{company.get('name', '')}</b>", styles["Normal"]))
+    elements.append(Paragraph(company.get("address", ""), styles["Normal"]))
     elements.append(Spacer(1, 12))
 
-    # KUNDE / DATUM
-    elements.append(Paragraph(f"Kunde: {meta['customer_name']}", styles["Normal"]))
-    elements.append(Paragraph(f"Datum: {meta['date']}", styles["Normal"]))
+    # --------------------------------------------------
+    # META
+    # --------------------------------------------------
+
+    elements.append(Paragraph(f"Kunde: {meta.get('customer_name', 'Unbekannt')}", styles["Normal"]))
+    elements.append(Paragraph(f"Datum: {meta.get('date', '-')}", styles["Normal"]))
     elements.append(Spacer(1, 12))
 
+    # --------------------------------------------------
     # TITEL
-    elements.append(Paragraph(meta["title"], styles["Title"]))
+    # --------------------------------------------------
+
+    elements.append(Paragraph(meta.get("title", "Angebot"), styles["Title"]))
     elements.append(Spacer(1, 12))
 
+    # --------------------------------------------------
     # EINLEITUNG
-    elements.append(Paragraph(meta["intro"], styles["Normal"]))
-    elements.append(Spacer(1, 12))
+    # --------------------------------------------------
 
-    # POSITIONEN
-    for pos in offer["positions"]:
-        elements.append(Paragraph(f"<b>{pos['title']}</b>: {pos['total']} €", styles["Normal"]))
-        elements.append(Spacer(1, 6))
-
-        for t in pos["tasks"]:
-            line = f"- {t['task']} ({t['hours']}h x {t['rate']}€ = {t['cost']}€)"
-            elements.append(Paragraph(line, styles["Normal"]))
-
+    if meta.get("intro"):
+        elements.append(Paragraph(meta["intro"], styles["Normal"]))
         elements.append(Spacer(1, 12))
 
+    # --------------------------------------------------
+    # POSITIONEN
+    # --------------------------------------------------
+
+    for pos in offer.get("positions", []):
+        pos_total = format_price(pos.get("total", 0))
+
+        elements.append(
+            Paragraph(f"<b>{pos.get('title', '')}</b>: {pos_total}", styles["Normal"])
+        )
+        elements.append(Spacer(1, 6))
+
+        for t in pos.get("tasks", []):
+
+            # ----------------------------------
+            # SAFE VALUES
+            # ----------------------------------
+
+            hours = t.get("hours") or 0
+            rate_val = t.get("rate") or 0
+            cost_val = t.get("cost") or 0
+
+            task_name = t.get("task", "")
+
+            # ----------------------------------
+            # SAFE CAST
+            # ----------------------------------
+
+            try:
+                hours = float(hours)
+            except:
+                hours = 0
+
+            try:
+                rate_val = float(rate_val)
+            except:
+                rate_val = 0
+
+            cost = format_price(cost_val)
+
+            # ----------------------------------
+            # LOGIK
+            # ----------------------------------
+
+            if hours > 0 and rate_val > 0:
+                rate = format_price(rate_val)
+                line = f"- {task_name} ({int(hours)}h × {rate} = {cost})"
+            else:
+                line = f"- {task_name}: {cost}"
+
+            # ----------------------------------
+            # OUTPUT
+            # ----------------------------------
+
+            elements.append(Paragraph(line, styles["Normal"]))
+
+    # --------------------------------------------------
     # GESAMT
-    elements.append(Paragraph(f"<b>Gesamt: {offer['total']} €</b>", styles["Heading2"]))
+    # --------------------------------------------------
+
+    total = format_price(offer.get("total", 0))
+
+    elements.append(
+        Paragraph(f"<b>Gesamt: {total}</b>", styles["Heading2"])
+    )
     elements.append(Spacer(1, 20))
 
+    # --------------------------------------------------
     # ABSCHLUSS
-    elements.append(Paragraph(meta["outro"], styles["Normal"]))
+    # --------------------------------------------------
+
+    if meta.get("outro"):
+        elements.append(Paragraph(meta["outro"], styles["Normal"]))
 
     doc.build(elements)
 
     return filename
+
+
+# --------------------------------------------------
+# TEST
+# --------------------------------------------------
 
 if __name__ == "__main__":
     test_offer = {
@@ -83,7 +175,5 @@ if __name__ == "__main__":
     }
 
     print("STARTE PDF TEST")
-
     generate_offer_pdf(test_offer, company, meta, "./static/test.pdf")
-
     print("PDF TEST FERTIG")
