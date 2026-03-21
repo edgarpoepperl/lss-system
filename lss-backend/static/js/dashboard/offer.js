@@ -1,26 +1,79 @@
-import { getLeadId, getAnswers, setItems, setPrice } from './state.js';
-import { loadTrace } from './trace.js';
+import { getLeadId, getAnswers } from './state.js';
 import { monitorLog } from './monitor.js';
+import { loadLeads } from './leads.js';
 
-// ===================================================
-// OFFER PREVIEW LADEN
-// ===================================================
+// =========================================================
+// STATE
+// =========================================================
 
-export async function refreshOfferPreview() {
+let offerRunning = false;
+
+export function isOfferRunning() {
+  return offerRunning;
+}
+
+// =========================================================
+// UI HELPERS
+// =========================================================
+
+function setStatus(text) {
+  const el = document.getElementById('offerStatus');
+  if (el) el.innerText = text;
+}
+
+function setButton(state) {
+  const btn = document.getElementById('btnOffer');
+  if (!btn) return;
+
+  switch (state) {
+    case 'loading':
+      btn.disabled = true;
+      btn.innerText = 'Berechne...';
+      break;
+
+    case 'done':
+      btn.disabled = false;
+      btn.innerText = 'Angebot neu erstellen';
+      break;
+
+    case 'error':
+      btn.disabled = false;
+      btn.innerText = 'Erneut versuchen';
+      break;
+
+    default:
+      btn.disabled = false;
+      btn.innerText = 'Angebot erstellen';
+  }
+}
+
+// =========================================================
+// GENERATE OFFER
+// =========================================================
+
+export async function generateOffer(updatePipeline = true) {
   const leadId = getLeadId();
+  const answers = getAnswers();
 
   if (!leadId) {
-    console.warn('Kein Lead ausgewählt');
-    monitorLog('Kein Lead ausgewählt');
+    console.warn('❌ Keine Lead-ID');
     return;
   }
 
-  const answers = getAnswers() || {};
+  // 👉 verhindert Spam bei Live-Berechnung
+  if (offerRunning && !updatePipeline) return;
 
-  console.log('🚀 OFFER REQUEST', { leadId, answers });
+  offerRunning = true;
+
+  if (updatePipeline) {
+    setButton('loading');
+    setStatus('Angebot wird erstellt...');
+  }
+
+  console.log('💰 OFFER START', leadId, answers);
 
   try {
-    const res = await fetch(`/offers/generate/${leadId}`, {
+    const res = await fetch(`http://127.0.0.1:8000/generate-offer/${leadId}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -28,127 +81,84 @@ export async function refreshOfferPreview() {
       body: JSON.stringify({ answers })
     });
 
-    // ------------------------------------------
-    // ERROR HANDLING
-    // ------------------------------------------
-
     if (!res.ok) {
-      const errText = await res.text();
+      console.error('❌ OFFER HTTP ERROR:', res.status);
 
-      console.error('❌ Offer Preview Fehler:', errText);
-      monitorLog(`Offer Fehler (${res.status})`);
+      setButton('error');
+      setStatus(`Fehler (${res.status})`);
+      monitorLog(`Angebot fehlgeschlagen (${res.status})`);
 
       return;
     }
 
-    // ------------------------------------------
-    // RESPONSE
-    // ------------------------------------------
-
     const data = await res.json();
 
-    console.log('✅ OFFER RESPONSE', data);
+    console.log('✅ OFFER RESULT:', data);
 
-    // ------------------------------------------
-    // STATE UPDATE
-    // ------------------------------------------
-
-    setItems(data.items || []);
-    setPrice(data.total || 0);
-
-    // ------------------------------------------
-    // UI UPDATE
-    // ------------------------------------------
-
-    updateOfferUI(data);
-
-    // ------------------------------------------
-    // BUTTON AKTIVIEREN
-    // ------------------------------------------
-
-    const btnOffer = document.getElementById('btnOffer');
-
-    if (btnOffer) {
-      const total = Number(data.total || 0);
-
-      btnOffer.disabled = total <= 0;
+    if (!data || typeof data !== 'object') {
+      console.error('❌ UNGÜLTIGES ANGEBOT', data);
+      return;
     }
 
-    monitorLog(`Angebot berechnet → ${Number(data.total || 0).toFixed(2)} €`);
+    monitorLog('Angebot berechnet');
 
-    await loadTrace();
+    // =====================================================
+    // 🔥 PREIS AKTUALISIEREN
+    // =====================================================
+
+    const priceEl = document.getElementById('analysisPrice');
+
+    if (priceEl) {
+      priceEl.innerHTML = `<b>Projektpreis:</b> ${Number(data.total || 0).toFixed(2)} €`;
+    }
+
+    // =====================================================
+    // 🔥 ITEMS AKTUALISIEREN
+    // =====================================================
+
+    const itemsEl = document.getElementById('analysisItems');
+
+    if (itemsEl) {
+      itemsEl.innerHTML = '';
+
+      (data.items || []).forEach((i) => {
+        const div = document.createElement('div');
+        div.textContent = `${i.name} – ${Number(i.price || 0).toFixed(2)} €`;
+        itemsEl.appendChild(div);
+      });
+    }
+
+    // =====================================================
+    // 🔥 PDF LINK
+    // =====================================================
+
+    if (data.file) {
+      const link = document.getElementById('offerDownload');
+
+      if (link) {
+        link.href = data.file;
+        link.style.display = 'block';
+      }
+    }
+
+    // =====================================================
+    // 🔥 PIPELINE UPDATE (nur final)
+    // =====================================================
+
+    if (updatePipeline) {
+      await loadLeads();
+      setButton('done');
+      setStatus('Angebot fertig');
+    }
+
   } catch (err) {
     console.error('🔥 OFFER EXCEPTION', err);
-    monitorLog('Technischer Fehler im Angebot');
-  }
-}
 
-// ===================================================
-// UI UPDATE (SAUBER GETRENNT)
-// ===================================================
+    setButton('error');
+    setStatus('Technischer Fehler');
 
-function updateOfferUI(data) {
-  const itemsBox = document.getElementById('analysisItems');
-  const priceEl = document.getElementById('analysisPrice');
-
-  if (itemsBox) {
-    itemsBox.innerHTML = '';
-
-    (data.items || []).forEach((i) => {
-      const el = document.createElement('div');
-
-      el.innerText = `${i.name || 'Unbekannt'} – ${Number(i.price || 0).toFixed(2)} €`;
-
-      itemsBox.appendChild(el);
-    });
-  }
-
-  if (priceEl) {
-    priceEl.innerHTML = `<b>Projektpreis:</b> ${Number(data.total || 0).toFixed(2)} €`;
-  }
-}
-
-// ===================================================
-// FINAL OFFER (optional Trigger)
-// ===================================================
-
-export async function generateOffer() {
-  window.generateOffer = generateOffer;
-  const leadId = getLeadId();
-
-  if (!leadId) {
-    console.warn('Kein Lead');
-    return;
-  }
-
-  const answers = getAnswers();
-
-  console.log('📤 GENERATE OFFER FINAL', answers);
-
-  const res = await fetch(`/offers/generate/${leadId}`, {
-    method: 'POST',
-    headers: {
-      'Content-Type': 'application/json'
-    },
-    body: JSON.stringify({
-      answers: answers
-    })
-  });
-
-  if (!res.ok) {
-    const err = await res.text();
-    console.error('❌ FINAL OFFER ERROR', err);
-    return;
-  }
-
-  const data = await res.json();
-
-  console.log('✅ FINAL OFFER', data);
-
-  monitorLog('Angebot final erstellt');
-
-  // 👉 OPTIONAL: PDF öffnen
-  if (data.file) {
-    window.open(data.file, '_blank');
+    monitorLog('Angebot Fehler');
+  } finally {
+    offerRunning = false;
   }
 }

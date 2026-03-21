@@ -16,10 +16,15 @@ from engines.lead_scoring import calculate_score
 router = APIRouter()
 
 def get_project_key(project_name: str) -> str:
-    project_map = {
-        "Website Projekt": "website"
-    }
-    return project_map.get(project_name, "general")
+    if not project_name:
+        return "website"
+
+    project_name = project_name.lower().strip()
+
+    if "website" in project_name:
+        return "website"
+
+    return "website"
 @router.post("/analyze-lead/{lead_id}")
 def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
 

@@ -2,6 +2,7 @@ import { getLeadId, setAnalysis } from './state.js';
 import { renderQuestions } from './wizard.js';
 import { loadTrace } from './trace.js';
 import { monitorLog } from './monitor.js';
+import { loadLeads } from './leads.js';
 
 // =========================================================
 // STATE
@@ -9,12 +10,8 @@ import { monitorLog } from './monitor.js';
 
 let analysisRunning = false;
 
-export function isAnalysisRunning() {
-  return analysisRunning;
-}
-
 // =========================================================
-// UI HELPERS (WICHTIG!)
+// UI HELPERS
 // =========================================================
 
 function setStatus(text) {
@@ -26,25 +23,42 @@ function setButton(state) {
   const btn = document.getElementById('startAnalysisBtn');
   if (!btn) return;
 
-  if (state === 'loading') {
-    btn.disabled = true;
-    btn.innerText = 'Analyse läuft...';
-  }
+  switch (state) {
+    case 'loading':
+      btn.disabled = true;
+      btn.innerText = 'Analyse läuft...';
+      break;
 
-  if (state === 'idle') {
-    btn.disabled = false;
-    btn.innerText = 'Analyse starten';
-  }
+    case 'done':
+      btn.disabled = false;
+      btn.innerText = 'Analyse neu starten';
+      break;
 
-  if (state === 'done') {
-    btn.disabled = false;
-    btn.innerText = 'Analyse neu starten';
-  }
+    case 'error':
+      btn.disabled = false;
+      btn.innerText = 'Analyse erneut starten';
+      break;
 
-  if (state === 'error') {
-    btn.disabled = false;
-    btn.innerText = 'Analyse erneut starten';
+    default:
+      btn.disabled = false;
+      btn.innerText = 'Analyse starten';
   }
+}
+
+// =========================================================
+// UI RESET
+// =========================================================
+
+function resetAnalysisUI() {
+  const projectEl = document.getElementById('analysisProject');
+  const priceEl = document.getElementById('analysisPrice');
+  const explanationEl = document.getElementById('analysisExplanation');
+  const questionsEl = document.getElementById('analysisQuestions');
+
+  if (projectEl) projectEl.innerHTML = '';
+  if (priceEl) priceEl.innerHTML = '';
+  if (explanationEl) explanationEl.innerHTML = '';
+  if (questionsEl) questionsEl.innerHTML = ''; // 🔥 wichtig
 }
 
 // =========================================================
@@ -52,19 +66,22 @@ function setButton(state) {
 // =========================================================
 
 export function renderAnalysis(data) {
+  if (!data) return;
+
   const projectEl = document.getElementById('analysisProject');
-  const modulesEl = document.getElementById('analysisModules');
-  const itemsEl = document.getElementById('analysisItems');
-  const phasesEl = document.getElementById('analysisPhases');
   const priceEl = document.getElementById('analysisPrice');
   const explanationEl = document.getElementById('analysisExplanation');
 
-  if (!data) return;
-
-  // STATUS
   setStatus('Analyse abgeschlossen');
 
-  // ERKLÄRUNGEN
+  if (projectEl) {
+    projectEl.innerHTML = `<b>Projekt:</b> ${data.project || 'Unbekannt'}`;
+  }
+
+  if (priceEl) {
+    priceEl.innerHTML = `<b>Projektpreis:</b> ${Number(data.total || 0).toFixed(2)} €`;
+  }
+
   if (explanationEl) {
     explanationEl.innerHTML = '';
 
@@ -73,51 +90,6 @@ export function renderAnalysis(data) {
       div.textContent = '• ' + e;
       explanationEl.appendChild(div);
     });
-  }
-
-  // PROJEKT
-  if (projectEl) {
-    projectEl.innerHTML = `<b>Projekt:</b> ${data.project || 'Unbekannt'}`;
-  }
-
-  // MODULE
-  if (modulesEl) {
-    modulesEl.innerHTML = '';
-
-    (data.modules || []).forEach((m) => {
-      const div = document.createElement('div');
-      div.textContent = m;
-      modulesEl.appendChild(div);
-    });
-  }
-
-  // ITEMS
-  if (itemsEl) {
-    itemsEl.innerHTML = '';
-
-    (data.items || []).forEach((i) => {
-      const div = document.createElement('div');
-      div.textContent = `${i.name} – ${Number(i.price || 0).toFixed(2)} €`;
-      itemsEl.appendChild(div);
-    });
-  }
-
-  // PHASEN
-  if (phasesEl) {
-    phasesEl.innerHTML = '';
-
-    const phases = data.phases || [];
-
-    phases.forEach((p) => {
-      const div = document.createElement('div');
-      div.textContent = p;
-      phasesEl.appendChild(div);
-    });
-  }
-
-  // PREIS
-  if (priceEl) {
-    priceEl.innerHTML = `<b>Projektpreis:</b> ${Number(data.total || 0).toFixed(2)} €`;
   }
 }
 
@@ -133,6 +105,7 @@ export async function startAnalysis() {
     return;
   }
 
+  // ❗️ WICHTIG: nur blockieren, nicht resetten
   if (analysisRunning) {
     console.warn('⚠️ Analyse läuft bereits');
     return;
@@ -140,6 +113,7 @@ export async function startAnalysis() {
 
   analysisRunning = true;
 
+  resetAnalysisUI();
   setButton('loading');
   setStatus('Analyse läuft...');
   monitorLog('Analyse gestartet');
@@ -157,7 +131,6 @@ export async function startAnalysis() {
       setButton('error');
       setStatus(`Fehler (${res.status})`);
       monitorLog(`Analyse fehlgeschlagen (${res.status})`);
-
       return;
     }
 
@@ -170,34 +143,68 @@ export async function startAnalysis() {
       return;
     }
 
-    // -------------------------------
-    // QUESTIONS FIX
-    // -------------------------------
+    // =====================================================
+    // QUESTIONS FIX + FALLBACK
+    // =====================================================
 
-    data.questions = (data.questions || []).map((q) => {
+    let questions = data.questions;
+
+    if (!Array.isArray(questions) || questions.length === 0) {
+      console.warn('⚠️ Backend liefert keine Fragen – nutze Fallback');
+
+      questions = [
+        {
+          id: 1,
+          question: 'Haben Sie bereits eine Website?',
+          type: 'boolean',
+          key: 'website'
+        },
+        {
+          id: 2,
+          question: 'Wie viele Seiten benötigen Sie?',
+          type: 'number',
+          key: 'pages'
+        },
+        {
+          id: 3,
+          question: 'Soll SEO integriert werden?',
+          type: 'boolean',
+          key: 'seo'
+        }
+      ];
+    }
+
+    // 👉 Keys absichern
+    questions = questions.map((q) => {
       if (!q.key) {
         if (q.question?.includes('Website')) q.key = 'website';
         else if (q.question?.includes('SEO')) q.key = 'seo';
         else if (q.question?.includes('Seiten')) q.key = 'pages';
-        else q.key = q.id;
+        else q.key = 'q_' + q.id;
       }
       return q;
     });
 
-    monitorLog(`Projekt erkannt: ${data.project || 'Unbekannt'}`);
+    console.log('🧩 Wizard startet mit Fragen:', questions);
 
-    // -------------------------------
+    // =====================================================
     // STATE + UI
-    // -------------------------------
+    // =====================================================
+
+    data.questions = questions;
 
     setAnalysis(data);
     renderAnalysis(data);
 
-    if (data.questions.length) {
-      renderQuestions(data.questions);
+    if (questions.length > 0) {
+      renderQuestions(questions);
+    } else {
+      console.error('❌ KEINE FRAGEN');
     }
 
     await loadTrace();
+
+    // ❗️ WICHTIG: KEIN loadLeads hier → zerstört Wizard
 
     setButton('done');
   } catch (err) {

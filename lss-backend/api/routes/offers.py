@@ -1,5 +1,6 @@
 from fastapi import APIRouter, HTTPException, Body
 from sqlalchemy.orm import Session
+from datetime import datetime
 
 from database.session import SessionLocal
 from database.models import Lead
@@ -8,12 +9,11 @@ from engines.intent_engine import detect_intent
 from engines.project_engine import build_project
 from services.offer_service import generate_offer
 from services.pdf_service import generate_offer_pdf
-from datetime import datetime
 
 router = APIRouter()
 
 
-@router.post("/generate/{lead_id}")
+@router.post("/generate-offer/{lead_id}")
 def generate_offer_from_lead(
     lead_id: int,
     payload: dict = Body(default={})
@@ -42,7 +42,7 @@ def generate_offer_from_lead(
         print("📩 ANSWERS:", answers)
 
         # --------------------------------------------------
-        # 3. INTENT ERKENNEN
+        # 3. INTENT
         # --------------------------------------------------
         intent_data = detect_intent(lead.message or "")
         categories = intent_data.get("categories", [])
@@ -53,28 +53,29 @@ def generate_offer_from_lead(
         print("🧠 CATEGORIES:", categories)
 
         # --------------------------------------------------
-        # 4. PROJEKT ERZEUGEN
+        # 4. PROJEKT
         # --------------------------------------------------
         project = build_project(categories, answers)
 
         if not project:
             raise HTTPException(status_code=500, detail="Projekt konnte nicht erstellt werden")
 
-        tasks = project.get("tasks", []) or []
-        print(f"📦 TASKS: {len(tasks)}")
+        print("📦 PROJEKT OK")
 
         # --------------------------------------------------
-        # 5. ANGEBOT BERECHNEN
+        # 5. ANGEBOT
         # --------------------------------------------------
         offer = generate_offer(project, answers)
 
         if not offer:
             raise HTTPException(status_code=500, detail="Angebot konnte nicht erstellt werden")
 
-        print("💰 TOTAL:", offer.get("total"))
+        total = offer.get("total", 0)
+
+        print("💰 TOTAL:", total)
 
         # --------------------------------------------------
-        # 6. ITEMS FLATTEN (für Frontend)
+        # 6. ITEMS (FLACH)
         # --------------------------------------------------
         items = []
 
@@ -88,7 +89,13 @@ def generate_offer_from_lead(
         print(f"📋 ITEMS: {len(items)}")
 
         # --------------------------------------------------
-        # 7. PDF GENERIEREN
+        # 7. STATUS UPDATE 🔥
+        # --------------------------------------------------
+        lead.status = "offer"
+        db.commit()
+
+        # --------------------------------------------------
+        # 8. PDF
         # --------------------------------------------------
         file_path = None
 
@@ -101,12 +108,12 @@ def generate_offer_from_lead(
                 offer=offer,
                 company={
                     "name": "Edgar Poepperl",
-                    "address": "Birkenstraße 13\n156581 Kurtscheid"
+                    "address": "Birkenstraße 13\n56581 Kurtscheid"
                 },
                 meta={
                     "title": "Angebot Website & SEO",
                     "intro": "Vielen Dank für Ihre Anfrage. Auf Basis Ihrer Angaben haben wir ein individuelles Angebot für Sie erstellt.",
-                    "outro": "Wir freuen uns auf die Zusammenarbeit. Bei Fragen stehen wir jederzeit zur Verfügung. Alle Preise verstehen sich zzgl. der gesetzlichen MwSt.",
+                    "outro": "Wir freuen uns auf die Zusammenarbeit. Alle Preise verstehen sich zzgl. der gesetzlichen MwSt.",
                     "customer_name": lead.name or "Unbekannt",
                     "date": datetime.now().strftime("%d.%m.%Y")
                 },
@@ -115,18 +122,18 @@ def generate_offer_from_lead(
 
             file_path = f"/static/angebot_{lead.id}.pdf"
 
-            print("✅ PDF ERFOLGREICH ERSTELLT:", file_path)
+            print("✅ PDF ERFOLGREICH:", file_path)
 
         except Exception as pdf_error:
             print("❌ PDF FEHLER:", str(pdf_error))
 
         # --------------------------------------------------
-        # 8. RESPONSE
+        # 9. RESPONSE
         # --------------------------------------------------
         response = {
             "success": True,
             "items": items,
-            "total": offer.get("total", 0),
+            "total": total,
             "file": file_path
         }
 

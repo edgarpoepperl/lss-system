@@ -1,225 +1,206 @@
-import {
-  getWizardQuestions,
-  setWizardQuestions,
-  getWizardIndex,
-  setWizardIndex,
-  setAnswer,
-  getProject
-} from './state.js';
-
-import { refreshOfferPreview } from './offer.js';
+import { getAnalysis, setAnswer, getAnswers } from './state.js';
 import { monitorLog } from './monitor.js';
+import { generateOffer } from './offer.js';
 
-// ===================================================
-// START
-// ===================================================
+// =========================================================
+// STATE
+// =========================================================
 
-export function renderQuestions(questions) {
-  const project = getProject();
+let questions = [];
+let currentIndex = 0;
+let debounceTimer = null;
 
-  if (!project) {
-    console.warn('Keine Analyse vorhanden');
+// =========================================================
+// INIT
+// =========================================================
+
+export function renderQuestions(q) {
+  console.log('🧩 renderQuestions INPUT:', q);
+  if (!q.key) {
+    console.warn('❌ Frage ohne Key', q);
+  }
+  if (!Array.isArray(q) || q.length === 0) {
+    console.warn('❌ Keine gültigen Fragen');
     return;
   }
 
-  // 🔥 KEYS FIXEN (entscheidend!)
-  const fixed = (questions || []).map((q) => {
-    if (!q.key) {
-      if (q.question?.includes('Website')) q.key = 'website';
-      else if (q.question?.includes('SEO')) q.key = 'seo';
-      else if (q.question?.includes('Seiten')) q.key = 'pages';
-      else q.key = String(q.id);
-    }
-    return q;
-  });
-
-  setWizardQuestions(fixed);
-  setWizardIndex(0);
+  questions = q;
+  currentIndex = 0;
 
   renderWizardStep();
 }
 
-// ===================================================
+// =========================================================
 // RENDER STEP
-// ===================================================
+// =========================================================
 
-export function renderWizardStep() {
-  const questions = getWizardQuestions();
-  const index = getWizardIndex();
+function renderWizardStep() {
+  const container =
+  document.getElementById('analysisQuestions') ||
+  document.getElementById('wizardContainer');
 
-  if (!questions.length) return;
-
-  const q = questions[index];
-  const box = document.getElementById('analysisQuestions');
-
-  if (!box) return;
-
-  let field = '';
-
-  // BOOLEAN
-  if (q.type === 'boolean') {
-    field = `
-      <label>
-        <input type="radio" name="answerField" value="Ja"> Ja
-      </label>
-      <label style="margin-left:10px;">
-        <input type="radio" name="answerField" value="Nein"> Nein
-      </label>
-    `;
+  if (!container) {
+    console.warn('❌ Container fehlt');
+    return;
   }
 
-  // SELECT
-  else if (q.type === 'select') {
-    field = `
-      <select id="answerField">
-        ${(q.options || []).map((o) => `<option value="${o}">${o}</option>`).join('')}
-      </select>
-    `;
-  }
+  container.innerHTML = '';
 
-  // NUMBER
-  else if (q.type === 'number') {
-    field = `<input type="number" id="answerField" />`;
-  }
-
-  // TEXT
-  else {
-    field = `<input type="text" id="answerField" />`;
-  }
-
-  // RENDER
-  box.innerHTML = `
-    <div class="wizard-progress">
-      Frage ${index + 1} von ${questions.length}
-    </div>
-
-    <div class="question-row">
-      <div class="question-title">${q.question || ''}</div>
-      ${q.explanation ? `<div class="question-explanation">${q.explanation}</div>` : ''}
-      <div class="question-field">${field}</div>
-    </div>
-
-    <div class="wizard-actions">
-      <button id="wizardPrev" ${index === 0 ? 'disabled' : ''}>Zurück</button>
-      <button id="wizardNext">
-        ${index === questions.length - 1 ? 'Fertig' : 'Weiter'}
-      </button>
-    </div>
-  `;
-
-  // NAV EVENTS
-  document.getElementById('wizardPrev')?.addEventListener('click', prevQuestion);
-  document.getElementById('wizardNext')?.addEventListener('click', nextQuestion);
-
-  // 🔥 LIVE EVENTS
-  attachLiveEvents(q);
-}
-
-// ===================================================
-// LIVE UPDATE
-// ===================================================
-
-let debounceTimer = null;
-
-function attachLiveEvents(q) {
+  const q = questions[currentIndex];
   if (!q) return;
 
-  const key = q.key;
+  const wrapper = document.createElement('div');
+  wrapper.className = 'wizard-step';
 
-  // INPUT / SELECT
-  const field = document.getElementById('answerField');
+  const title = document.createElement('div');
+  title.className = 'wizard-question';
+  title.textContent = q.question || 'Frage';
 
-  if (field) {
-    field.addEventListener('input', (e) => {
-      liveUpdate(key, e.target.value);
+  const inputWrapper = document.createElement('div');
+  inputWrapper.className = 'wizard-input';
+
+  const answers = getAnswers();
+  let input;
+
+  // =====================================================
+  // INPUT TYPES
+  // =====================================================
+
+  if (q.type === 'boolean') {
+    input = document.createElement('select');
+
+    [
+      { label: 'Ja', value: 'true' },
+      { label: 'Nein', value: 'false' }
+    ].forEach(opt => {
+      const o = document.createElement('option');
+      o.value = opt.value;
+      o.textContent = opt.label;
+      input.appendChild(o);
     });
 
-    field.addEventListener('change', (e) => {
-      liveUpdate(key, e.target.value);
-    });
+    if (answers[q.key] !== undefined) {
+      input.value = String(answers[q.key]);
+    }
+
+  } else if (q.type === 'number') {
+    input = document.createElement('input');
+    input.type = 'number';
+    input.value = answers[q.key] || '';
+
+  } else {
+    input = document.createElement('input');
+    input.type = 'text';
+    input.value = answers[q.key] || '';
   }
 
-  // RADIO
-  const radios = document.querySelectorAll('input[name="answerField"]');
+  // =====================================================
+  // 🔥 STABILE LIVE-BERECHNUNG (DEBOUNCE)
+  // =====================================================
 
-  radios.forEach((r) => {
-    r.addEventListener('change', () => {
-      liveUpdate(key, r.value);
-    });
+  input.addEventListener('input', () => {
+    let value = input.value;
+
+    if (q.type === 'number') value = Number(value || 0);
+    if (q.type === 'boolean') value = value === 'true';
+
+    setAnswer(q.key, value);
+
+    monitorLog(`Antwort: ${q.key} = ${value}`);
+
+    // 👉 verhindert Dauer-Reload
+    clearTimeout(debounceTimer);
+
+    debounceTimer = setTimeout(async () => {
+      console.log('💰 Live-Angebot berechnen...');
+
+      try {
+        await generateOffer(false); // 🔥 WICHTIG → KEIN Reload
+      } catch (e) {
+        console.error('❌ Live Fehler', e);
+      }
+    }, 500);
   });
+
+  inputWrapper.appendChild(input);
+
+  // =====================================================
+  // NAVIGATION
+  // =====================================================
+
+  const nav = document.createElement('div');
+  nav.className = 'wizard-nav';
+
+  const prevBtn = document.createElement('button');
+  prevBtn.textContent = 'Zurück';
+  prevBtn.disabled = currentIndex === 0;
+  prevBtn.onclick = prevQuestion;
+
+  const nextBtn = document.createElement('button');
+  nextBtn.textContent =
+    currentIndex === questions.length - 1 ? 'Fertig' : 'Weiter';
+
+  nextBtn.onclick = nextQuestion;
+
+  nav.appendChild(prevBtn);
+  nav.appendChild(nextBtn);
+
+  // =====================================================
+  // APPEND
+  // =====================================================
+
+  wrapper.appendChild(title);
+  wrapper.appendChild(inputWrapper);
+  wrapper.appendChild(nav);
+
+  container.appendChild(wrapper);
 }
 
-function liveUpdate(key, value) {
-  if (!key) return;
+// =========================================================
+// NAVIGATION
+// =========================================================
 
-  console.log('⚡ LIVE UPDATE', key, value);
-
-  setAnswer(key, value);
-
-  clearTimeout(debounceTimer);
-
-  debounceTimer = setTimeout(() => {
-    refreshOfferPreview();
-  }, 300);
-
-  monitorLog(`Live: ${key} → ${value}`);
-}
-
-// ===================================================
-// NEXT
-// ===================================================
-
-export async function nextQuestion() {
-  const questions = getWizardQuestions();
-  const index = getWizardIndex();
-  const q = questions[index];
-
-  const key = q.key;
-
-  let value = null;
-
-  const field = document.getElementById('answerField');
-  if (field) value = field.value;
-
-  const radio = document.querySelector('input[name="answerField"]:checked');
-  if (radio) value = radio.value;
-
-  if (key) {
-    setAnswer(key, value);
-    await refreshOfferPreview();
-  }
-
-  if (index < questions.length - 1) {
-    setWizardIndex(index + 1);
+export function nextQuestion() {
+  if (currentIndex < questions.length - 1) {
+    currentIndex++;
     renderWizardStep();
   } else {
-    await finishWizard();
+    finishWizard();
   }
 }
 
-// ===================================================
-// PREV
-// ===================================================
-
 export function prevQuestion() {
-  const index = getWizardIndex();
-
-  if (index > 0) {
-    setWizardIndex(index - 1);
+  if (currentIndex > 0) {
+    currentIndex--;
     renderWizardStep();
   }
 }
 
-// ===================================================
+// =========================================================
 // FINISH
-// ===================================================
+// =========================================================
 
-export async function finishWizard() {
-  const project = getProject();
+function finishWizard() {
+  const answers = getAnswers();
+  const analysis = getAnalysis();
 
-  if (!project) return;
+  console.log('✅ WIZARD DONE');
+  console.log('ANSWERS:', answers);
+  console.log('ANALYSIS:', analysis);
 
   monitorLog('Wizard abgeschlossen');
 
-  await refreshOfferPreview();
+  const container = document.getElementById('analysisQuestions');
+
+  if (container) {
+    container.innerHTML = `
+      <div class="wizard-done">
+        <b>Fertig!</b><br>
+        Angebot wurde berechnet.
+      </div>
+    `;
+  }
+
+  // 👉 EINMAL final speichern + Pipeline updaten
+  generateOffer(true);
 }

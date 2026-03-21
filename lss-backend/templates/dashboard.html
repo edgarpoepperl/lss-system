@@ -108,7 +108,8 @@
 
           <div id="analysisStatus">Status: Noch nicht analysiert</div>
 
-          <div id="analysisQuestions"></div>
+          <!-- 🔥 DAS IST DER ENTSCHEIDENDE FIX -->
+          <div id="wizardContainer" style="margin-top: 15px"></div>
         </div>
 
         <div class="analysis-total" id="analysisPrice"></div>
@@ -133,8 +134,8 @@
     <div id="leadsContainer"></div>
 
     <div class="modal-actions">
-      <button id="startAnalysisBtn" onclick="startAnalysis()">Analyse starten</button>
-      <button id="btnOffer" class="btn-primary" onclick="generateOffer()">Angebot erstellen</button>
+      <button id="startAnalysisBtn">Analyse starten</button>
+      <button id="btnOffer" class="btn-primary">Angebot erstellen</button>
     </div>
   </div>
 </div>
