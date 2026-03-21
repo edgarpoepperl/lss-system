@@ -162,3 +162,22 @@ export async function generateOffer(updatePipeline = true) {
     offerRunning = false;
   }
 }
+
+export function updatePriceUI(result) {
+  const priceEl = document.getElementById('livePrice');
+  const breakdownEl = document.getElementById('priceBreakdown');
+
+  if (priceEl) {
+    priceEl.innerText = result.total + ' €';
+  }
+
+  if (breakdownEl && result.breakdown) {
+    breakdownEl.innerHTML = '';
+
+    result.breakdown.forEach(item => {
+      const row = document.createElement('div');
+      row.innerText = `${item.name}: ${item.price} €`;
+      breakdownEl.appendChild(row);
+    });
+  }
+}

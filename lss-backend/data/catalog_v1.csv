@@ -58,3 +58,10 @@ Qualität,Arbeitsflächen reinigen,Reinigung von Arbeitsflächen,reinigung hygie
 Qualität,Hygienedokumentation,Hygieneprotokolle erstellen,hygiene dokumentation,0,prozess,baeckerei
 Qualität,Produktqualität prüfen,Kontrolle der Produktqualität,qualitaetskontrolle backwaren,0,prozess,baeckerei
 Qualität,Chargendokumentation,Chargen dokumentieren,chargen dokumentation lebensmittel,0,prozess,baeckerei
+Website,Design pro Seite,Design je Seite,webdesign seite ui,120,page,agentur
+Website,Programmierung pro Seite,Programmierung je Seite,dev seite code,150,page,agentur
+Content,Content pro Seite,Texte je Seite,content texte,80,page,agentur
+SEO,SEO pro Seite,SEO Optimierung je Seite,seo seite optimierung,60,page,agentur
+Website,Mehrsprachigkeit Aufpreis,Mehrsprachige Website,multilang website,500,projekt,agentur
+Website,Performance Boost,High Speed Optimierung,performance speed,300,projekt,agentur
+SEO,Local SEO Paket,Lokale Sichtbarkeit,local seo maps,390,projekt,agentur

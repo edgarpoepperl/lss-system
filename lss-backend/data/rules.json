@@ -1,0 +1,48 @@
+{
+  "website": {
+    "include": ["project_base", "analysis", "concept"],
+    "always": ["design_per_page", "dev_per_page"],
+    "optional": {
+      "cms": ["cms_setup"],
+      "performance": ["performance_boost"]
+    },
+    "features": {
+      "content": ["content_per_page"],
+      "seo": ["seo_setup", "seo_per_page"]
+    }
+  },
+
+  "branding": {
+    "include": ["concept"],
+    "always": ["branding"],
+    "optional": {
+      "logo": ["logo"],
+      "print": ["print_design_unit"]
+    }
+  },
+
+  "seo_project": {
+    "include": ["analysis"],
+    "always": ["seo_setup"],
+    "features": {
+      "content": ["seo_text"],
+      "monitoring": ["seo_monitoring"]
+    }
+  },
+
+  "content_project": {
+    "include": ["concept"],
+    "always": [],
+    "features": {
+      "blog": ["blog_article"],
+      "seo": ["seo_text"]
+    }
+  },
+
+  "packaging": {
+    "include": ["packaging_concept"],
+    "optional": {
+      "visual": ["product_visual"]
+    }
+  }
+}

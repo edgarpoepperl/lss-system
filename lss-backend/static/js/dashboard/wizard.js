@@ -1,7 +1,7 @@
 import { getAnalysis, setAnswer, getAnswers } from './state.js';
 import { monitorLog } from './monitor.js';
 import { generateOffer } from './offer.js';
-
+import { updatePriceUI } from './offer.js';
 // =========================================================
 // STATE
 // =========================================================
@@ -13,6 +13,73 @@ let debounceTimer = null;
 // =========================================================
 // INIT
 // =========================================================
+function buildContext() {
+  const answers = getAnswers();
+  const analysis = getAnalysis();
+
+  return {
+    project: analysis?.project || 'website',
+
+    pages: Number(answers.pages || answers.seiten || 0),
+    languages: Number(answers.languages || 1),
+    complexity: Number(answers.complexity || 1),
+
+    features: extractFeatures(answers),
+    options: extractOptions(answers)
+  };
+}
+
+async function calculateLivePrice(context) {
+  try {
+    const response = await fetch('/api/calculate', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(context)
+    });
+
+    return await response.json();
+  } catch (error) {
+    console.error('❌ API Fehler:', error);
+    return null;
+  }
+}
+
+async function updateLivePrice() {
+  const context = buildContext();
+
+  console.log('📦 CONTEXT:', context);
+
+  const result = await calculateLivePrice(context);
+
+  if (!result) return;
+
+  console.log('💰 RESULT:', result);
+
+  // 👉 UI Update
+  if (typeof updatePriceUI === 'function') {
+    updatePriceUI(result);
+  }
+}
+
+function extractFeatures(answers) {
+  const features = [];
+
+  if (answers.seo === true) features.push('seo');
+  if (answers.content === true) features.push('content');
+
+  return features;
+}
+
+function extractOptions(answers) {
+  const options = [];
+
+  if (answers.cms === true) options.push('cms');
+  if (answers.performance === true) options.push('performance');
+
+  return options;
+}
 
 export function renderQuestions(q) {
   console.log('🧩 renderQuestions INPUT:', q);
@@ -35,9 +102,7 @@ export function renderQuestions(q) {
 // =========================================================
 
 function renderWizardStep() {
-  const container =
-  document.getElementById('analysisQuestions') ||
-  document.getElementById('wizardContainer');
+  const container = document.getElementById('analysisQuestions') || document.getElementById('wizardContainer');
 
   if (!container) {
     console.warn('❌ Container fehlt');
@@ -72,7 +137,7 @@ function renderWizardStep() {
     [
       { label: 'Ja', value: 'true' },
       { label: 'Nein', value: 'false' }
-    ].forEach(opt => {
+    ].forEach((opt) => {
       const o = document.createElement('option');
       o.value = opt.value;
       o.textContent = opt.label;
@@ -82,12 +147,10 @@ function renderWizardStep() {
     if (answers[q.key] !== undefined) {
       input.value = String(answers[q.key]);
     }
-
   } else if (q.type === 'number') {
     input = document.createElement('input');
     input.type = 'number';
     input.value = answers[q.key] || '';
-
   } else {
     input = document.createElement('input');
     input.type = 'text';
@@ -112,10 +175,11 @@ function renderWizardStep() {
     clearTimeout(debounceTimer);
 
     debounceTimer = setTimeout(async () => {
-      console.log('💰 Live-Angebot berechnen...');
+      console.log('💰 Live-Preis berechnen (API)...');
 
       try {
-        await generateOffer(false); // 🔥 WICHTIG → KEIN Reload
+        await updateLivePrice(); // 🔥 NEU
+        await generateOffer(false); // 🔥 bleibt für dein System
       } catch (e) {
         console.error('❌ Live Fehler', e);
       }
@@ -137,8 +201,7 @@ function renderWizardStep() {
   prevBtn.onclick = prevQuestion;
 
   const nextBtn = document.createElement('button');
-  nextBtn.textContent =
-    currentIndex === questions.length - 1 ? 'Fertig' : 'Weiter';
+  nextBtn.textContent = currentIndex === questions.length - 1 ? 'Fertig' : 'Weiter';
 
   nextBtn.onclick = nextQuestion;
 
