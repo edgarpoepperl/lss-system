@@ -10,8 +10,43 @@ from engines.project_engine import build_project
 from services.offer_service import generate_offer
 from services.pdf_service import generate_offer_pdf
 
+from utils.context_builder import build_context
+from engines.pricing_engine import calculate_price
+from services.catalog_loader import load_catalog
+from services.rules_loader import load_rules
+
+from engines.decision_engine import decide_items
+from engines.explanation_engine import explain_items
+
+catalog = load_catalog("data/catalog_v2.csv")
+rules = load_rules("data/rules.json")
+
 router = APIRouter()
 
+
+# --------------------------------------------------
+# HELPER: PROJECT MAPPING (🔥 WICHTIG!)
+# --------------------------------------------------
+
+def normalize_project(project_type: str):
+    if not project_type:
+        return "website"
+
+    project_type = project_type.lower()
+
+    # 👉 Mapping erweitern wenn nötig
+    if project_type in rules:
+        return project_type
+
+    if "seo" in project_type:
+        return "website"
+
+    return "website"
+
+
+# --------------------------------------------------
+# MAIN ROUTE
+# --------------------------------------------------
 
 @router.post("/generate-offer/{lead_id}")
 def generate_offer_from_lead(
@@ -26,14 +61,14 @@ def generate_offer_from_lead(
 
     try:
         # --------------------------------------------------
-        # 1. LEAD LADEN
+        # 1. LEAD
         # --------------------------------------------------
         lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
         if not lead:
             raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
-        print(f"✅ Lead geladen: {lead.id} | {lead.name}")
+        print(f"✅ Lead: {lead.id} | {lead.name}")
 
         # --------------------------------------------------
         # 2. ANSWERS
@@ -53,55 +88,103 @@ def generate_offer_from_lead(
         print("🧠 CATEGORIES:", categories)
 
         # --------------------------------------------------
-        # 4. PROJEKT
+        # 4. PROJECT
         # --------------------------------------------------
         project = build_project(categories, answers)
 
         if not project:
             raise HTTPException(status_code=500, detail="Projekt konnte nicht erstellt werden")
 
-        print("📦 PROJEKT OK")
+        print("📦 PROJEKT:", project)
 
         # --------------------------------------------------
-        # 5. ANGEBOT
+        # 5. PROJECT NORMALIZE (🔥 FIX)
+        # --------------------------------------------------
+        raw_project = project.get("type") or categories[0]
+        project_type = normalize_project(raw_project)
+
+        print("🧠 PROJECT NORMALIZED:", project_type)
+
+        # --------------------------------------------------
+        # 6. CONTEXT
+        # --------------------------------------------------
+        context = build_context(answers, {
+            "project": project_type
+        })
+
+        print("🧠 CONTEXT:", context)
+
+        # --------------------------------------------------
+        # 7. DECISION
+        # --------------------------------------------------
+        decision_items = decide_items(context, rules)
+
+        if not decision_items:
+            print("⚠️ KEINE DECISION ITEMS → FALLBACK")
+            decision_items = rules.get("website", {}).get("include", [])
+
+        print("🧠 DECISION ITEMS:", decision_items)
+
+        # --------------------------------------------------
+        # 8. PRICING
+        # --------------------------------------------------
+        total, breakdown = calculate_price(context, decision_items, catalog)
+
+        print("💰 TOTAL:", total)
+        print("📋 BREAKDOWN:", breakdown)
+
+        # --------------------------------------------------
+        # 9. EXPLANATION
+        # --------------------------------------------------
+        explanations = explain_items(decision_items, context)
+
+        print("🧾 EXPLANATIONS:", explanations)
+
+        # --------------------------------------------------
+        # 10. DECISION META
+        # --------------------------------------------------
+        user_features = context.get("features", [])
+
+        decision_meta = []
+
+        for item in decision_items:
+            source = "system"
+
+            if any(feat in item for feat in user_features):
+                source = "user"
+
+            decision_meta.append({
+                "name": item,
+                "source": source
+            })
+
+        print("🧠 DECISION META:", decision_meta)
+
+        # --------------------------------------------------
+        # 11. OFFER
         # --------------------------------------------------
         offer = generate_offer(project, answers)
 
         if not offer:
             raise HTTPException(status_code=500, detail="Angebot konnte nicht erstellt werden")
 
-        total = offer.get("total", 0)
+        offer["total"] = total
+        offer["pricing_breakdown"] = breakdown
 
-        print("💰 TOTAL:", total)
-
-        # --------------------------------------------------
-        # 6. ITEMS (FLACH)
-        # --------------------------------------------------
-        items = []
-
-        for pos in offer.get("positions", []):
-            for t in pos.get("tasks", []):
-                items.append({
-                    "name": t.get("task", "Unbekannt"),
-                    "price": t.get("cost", 0)
-                })
-
-        print(f"📋 ITEMS: {len(items)}")
+        print("📦 OFFER TOTAL:", total)
 
         # --------------------------------------------------
-        # 7. STATUS UPDATE 🔥
+        # 12. STATUS
         # --------------------------------------------------
         lead.status = "offer"
         db.commit()
 
         # --------------------------------------------------
-        # 8. PDF
+        # 13. PDF
         # --------------------------------------------------
         file_path = None
 
         try:
-            print("📄 STARTE PDF GENERIERUNG...")
-
             filename = f"./static/angebot_{lead.id}.pdf"
 
             generate_offer_pdf(
@@ -111,9 +194,9 @@ def generate_offer_from_lead(
                     "address": "Birkenstraße 13\n56581 Kurtscheid"
                 },
                 meta={
-                    "title": "Angebot Website & SEO",
-                    "intro": "Vielen Dank für Ihre Anfrage. Auf Basis Ihrer Angaben haben wir ein individuelles Angebot für Sie erstellt.",
-                    "outro": "Wir freuen uns auf die Zusammenarbeit. Alle Preise verstehen sich zzgl. der gesetzlichen MwSt.",
+                    "title": "Angebot",
+                    "intro": "Vielen Dank für Ihre Anfrage.",
+                    "outro": "Wir freuen uns auf die Zusammenarbeit.",
                     "customer_name": lead.name or "Unbekannt",
                     "date": datetime.now().strftime("%d.%m.%Y")
                 },
@@ -122,24 +205,20 @@ def generate_offer_from_lead(
 
             file_path = f"/static/angebot_{lead.id}.pdf"
 
-            print("✅ PDF ERFOLGREICH:", file_path)
-
         except Exception as pdf_error:
             print("❌ PDF FEHLER:", str(pdf_error))
 
         # --------------------------------------------------
-        # 9. RESPONSE
+        # 14. RESPONSE
         # --------------------------------------------------
-        response = {
+        return {
             "success": True,
-            "items": items,
+            "items": breakdown,
+            "decision": decision_meta,
+            "explanations": explanations,
             "total": total,
             "file": file_path
         }
-
-        print("📤 RESPONSE:", response)
-
-        return response
 
     except HTTPException as http_err:
         raise http_err

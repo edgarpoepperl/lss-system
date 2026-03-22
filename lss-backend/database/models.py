@@ -1,6 +1,6 @@
 from sqlalchemy import Column, String, DateTime, Text, Integer, Numeric, ForeignKey, JSON
 from sqlalchemy.sql import func
-import datetime
+from datetime import datetime
 
 from database.connection import Base
 
@@ -25,7 +25,7 @@ class Lead(Base):
 
     status = Column(String, default="new")
 
-    created_at = Column(DateTime, default=datetime.datetime.utcnow)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
     analysis = Column(JSON, nullable=True)
 
@@ -48,6 +48,14 @@ class Offer(Base):
 
     created_at = Column(DateTime, server_default=func.now())
 
+class UserEvent(Base):
+    __tablename__ = "user_events"
+
+    id = Column(Integer, primary_key=True, index=True)
+    lead_id = Column(Integer, nullable=True)
+    event_type = Column(String)
+    data = Column(Text)
+    created_at = Column(DateTime, default=datetime.utcnow)
 
 # ==========================
 # MATCHES (KI Empfehlungen)

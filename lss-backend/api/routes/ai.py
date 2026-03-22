@@ -10,10 +10,15 @@ from services.question_engine import load_project_questions
 
 from engines.lead_state_engine import next_state_after_analysis
 from engines.catalog_engine import load_services
-from engines.explanation_engine import build_explanation
+from engines.explanation_engine import explain_items
 from engines.lead_scoring import calculate_score
 
 router = APIRouter()
+
+
+# --------------------------------------------------
+# HELPER
+# --------------------------------------------------
 
 def get_project_key(project_name: str) -> str:
     if not project_name:
@@ -25,6 +30,12 @@ def get_project_key(project_name: str) -> str:
         return "website"
 
     return "website"
+
+
+# --------------------------------------------------
+# MAIN ROUTE
+# --------------------------------------------------
+
 @router.post("/analyze-lead/{lead_id}")
 def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
 
@@ -55,6 +66,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         else:
             print("🧠 STARTE NEUE ANALYSE")
 
+            # Trace reset
             try:
                 db.execute(
                     text("""
@@ -79,7 +91,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
 
                 if not analysis:
                     analysis = {
-                        "project": "Unbekannt",
+                        "project": "website",
                         "needs": [],
                         "confidence": 0
                     }
@@ -95,7 +107,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         print("🔥 ANALYSIS FINAL:", analysis)
 
         # -------------------------------------------------
-        # 3. SERVICES
+        # 3. SERVICES (BASIS)
         # -------------------------------------------------
 
         item_ids = []
@@ -111,11 +123,30 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         except Exception:
             total = 0
 
+        # -------------------------------------------------
+        # 4. EXPLANATION (🔥 NEU SAUBER)
+        # -------------------------------------------------
+
         try:
-            explanations = build_explanation(analysis, item_ids) or []
+            context = {
+                "project": analysis.get("project", "website"),
+                "pages": 5,
+                "features": [],
+                "industry": analysis.get("industry", "default")
+            }
+
+            explanations = explain_items(
+                [item.get("name", "") for item in items],
+                context
+            ) or []
+
         except Exception as e:
             print("⚠️ EXPLANATION ERROR:", e)
             explanations = []
+
+        # -------------------------------------------------
+        # 5. ANALYSIS ENRICH
+        # -------------------------------------------------
 
         analysis.update({
             "items": items,
@@ -126,7 +157,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         })
 
         # -------------------------------------------------
-        # 4. SCORE
+        # 6. SCORE
         # -------------------------------------------------
 
         try:
@@ -144,7 +175,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         print("🎯 FINAL SCORE:", score)
 
         # -------------------------------------------------
-        # 5. STATUS (🔥 FIX)
+        # 7. STATUS
         # -------------------------------------------------
 
         try:
@@ -154,7 +185,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             lead.status = "analysis"
 
         # -------------------------------------------------
-        # 6. SAVE
+        # 8. SAVE
         # -------------------------------------------------
 
         try:
@@ -164,7 +195,7 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             db.rollback()
 
         # -------------------------------------------------
-        # 7. FRAGEN
+        # 9. FRAGEN
         # -------------------------------------------------
 
         project_key = get_project_key(analysis.get("project"))

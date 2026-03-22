@@ -1,37 +1,15 @@
-name,category,type,calc_type,price,unit,depends_on
-
-# STRATEGIE
-project_base,strategie,base,fixed,800,projekt,
-analysis,strategie,base,fixed,450,projekt,
-concept,strategie,base,fixed,600,projekt,
-
-# WEB
-design_per_page,web,variable,per_unit,120,page,pages
-dev_per_page,web,variable,per_unit,150,page,pages
-cms_setup,web,addon,fixed,320,projekt,
-performance_boost,web,addon,fixed,300,projekt,
-
-# CONTENT
-content_per_page,content,variable,per_unit,80,page,pages
-blog_article,content,variable,per_unit,280,artikel,articles
-seo_text,content,variable,per_unit,320,artikel,articles
-story_concept,content,addon,fixed,520,projekt,
-
-# SEO
-seo_setup,seo,addon,fixed,600,projekt,
-seo_per_page,seo,variable,per_unit,60,page,pages
-seo_monitoring,seo,addon,monthly,120,monat,
-
-# DESIGN / PRINT
-branding,design,base,fixed,1200,projekt,
-logo,design,addon,fixed,850,projekt,
-print_design_unit,design,variable,per_unit,300,units,units
-brochure,design,addon,fixed,720,projekt,
-
-# PRODUKT / VERPACKUNG
-packaging_concept,product,base,fixed,1500,projekt,
-product_visual,product,addon,fixed,600,projekt,
-
-# MODIFIER
-language_multiplier,modifier,modifier,multiplier,1,factor,languages
-complexity_multiplier,modifier,modifier,multiplier,1,factor,complexity
+name,category,price,calc_type,depends_on
+project_base,strategie,500,fixed,
+analysis,strategie,400,fixed,
+concept,strategie,600,fixed,
+design_per_page,web,120,per_unit,pages
+dev_per_page,web,150,per_unit,pages
+cms_setup,web,320,fixed,
+performance_boost,web,300,fixed,
+content_per_page,content,80,per_unit,pages
+seo_setup,seo,400,fixed,
+seo_per_page,seo,60,per_unit,pages
+seo_monitoring,seo,120,fixed,
+branding,design,1200,fixed,
+logo,design,850,fixed,
+language_multiplier,modifier,1,multiplier,languages

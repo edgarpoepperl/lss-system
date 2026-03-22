@@ -150,7 +150,6 @@ export async function generateOffer(updatePipeline = true) {
       setButton('done');
       setStatus('Angebot fertig');
     }
-
   } catch (err) {
     console.error('🔥 OFFER EXCEPTION', err);
 
@@ -164,20 +163,35 @@ export async function generateOffer(updatePipeline = true) {
 }
 
 export function updatePriceUI(result) {
-  const priceEl = document.getElementById('livePrice');
   const breakdownEl = document.getElementById('priceBreakdown');
+  if (!breakdownEl) return;
 
-  if (priceEl) {
-    priceEl.innerText = result.total + ' €';
-  }
+  breakdownEl.innerHTML = '';
 
-  if (breakdownEl && result.breakdown) {
-    breakdownEl.innerHTML = '';
+  result.items.forEach((item, index) => {
+    const explanation = result.explanations?.[index]?.explanation || '';
+    const benefit = result.explanations?.[index]?.benefit || '';
+    const source = result.decision?.[index]?.source || 'system';
 
-    result.breakdown.forEach(item => {
-      const row = document.createElement('div');
-      row.innerText = `${item.name}: ${item.price} €`;
-      breakdownEl.appendChild(row);
-    });
-  }
+    const badge = source === 'user' ? '👤 ausgewählt' : '🧠 empfohlen';
+
+    const row = document.createElement('div');
+
+    row.innerHTML = `
+            <div style="margin-bottom:12px;">
+                <b>${item.name}</b>: ${item.price} €
+                <div style="font-size:11px; color:#999;">
+                    ${badge}
+                </div>
+                <div style="font-size:12px; color:#666;">
+                    ${explanation}
+                </div>
+                <div style="font-size:12px; color:#2a7;">
+                    ${benefit}
+                </div>
+            </div>
+        `;
+
+    breakdownEl.appendChild(row);
+  });
 }
