@@ -1,156 +1,57 @@
 {% extends "admin_base.html" %} {% block content %}
 
-<!-- KPI -->
-<section class="saas-kpi">
-  <div class="kpi-card">
-    <div id="kpi-new" class="kpi-value">0</div>
-    <div class="kpi-label">Neue Leads</div>
+<h2>Leads</h2>
+
+<!-- =========================================================
+     LEAD TABLE
+     ========================================================= -->
+
+<div id="pipelineSection" class="lead-table">
+  <!-- HEADER -->
+  <div class="lead-row lead-header">
+    <div></div>
+    <div>Name</div>
+    <div>Anfrage</div>
+    <div>Email</div>
+    <div>Status</div>
   </div>
 
-  <div class="kpi-card">
-    <div id="kpi-offers" class="kpi-value">0</div>
-    <div class="kpi-label">Angebote</div>
-  </div>
+  <!-- DATA -->
+  <div id="leadTableBody"></div>
+</div>
 
-  <div class="kpi-card">
-    <div id="kpi-won" class="kpi-value">0</div>
-    <div class="kpi-label">Gewonnen</div>
-  </div>
+<!-- =========================================================
+     MODAL (EINMAL, SAUBER)
+     ========================================================= -->
 
-  <div class="kpi-card">
-    <div id="kpi-pipeline" class="kpi-value">0 €</div>
-    <div class="kpi-label">Pipeline</div>
-  </div>
-</section>
-
-<!-- PIPELINE -->
-<section class="pipeline">
-  <div class="pipeline-column" data-status="new">
-    <div class="pipeline-header">
-      <h3>Neu</h3>
-      <span id="count-new"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-
-  <div class="pipeline-column" data-status="analysis">
-    <div class="pipeline-header">
-      <h3>Analyse</h3>
-      <span id="count-analysis"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-
-  <div class="pipeline-column" data-status="offer">
-    <div class="pipeline-header">
-      <h3>Angebot</h3>
-      <span id="count-offer"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-
-  <div class="pipeline-column" data-status="sent">
-    <div class="pipeline-header">
-      <h3>Gesendet</h3>
-      <span id="count-sent"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-
-  <div class="pipeline-column" data-status="won">
-    <div class="pipeline-header">
-      <h3>Gewonnen</h3>
-      <span id="count-won"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-
-  <div class="pipeline-column" data-status="lost">
-    <div class="pipeline-header">
-      <h3>Verloren</h3>
-      <span id="count-lost"></span>
-    </div>
-    <div class="lead-list"></div>
-  </div>
-</section>
-<!-- MODAL -->
-<div id="leadModal" class="modal-overlay" style="display: none">
-  <div class="modal">
+<div id="leadModal" class="modal hidden">
+  <div class="modal-content">
+    <!-- HEADER -->
     <div class="modal-header">
-      <h2 id="modalName"></h2>
-      <button class="modal-close" type="button" onclick="closeLeadModal()">✕</button>
+      <h3>Lead Details</h3>
+      <button id="closeModal">✕</button>
     </div>
 
-    <div class="modal-content">
-      <div class="modal-meta" id="modalMeta"></div>
-      <div class="modal-message" id="modalMessage"></div>
+    <hr />
 
-      <div class="analysis-box">
-        <div id="analysisProject"></div>
+    <!-- BODY -->
+    <div class="modal-body">
+      <p><b>Name:</b> <span id="modalName"></span></p>
+      <p><b>Email:</b> <span id="modalEmail"></span></p>
+      <p><b>Telefon:</b> <span id="modalPhone"></span></p>
+      <p><b>Score:</b> <span id="modalScore"></span></p>
 
-        <div class="analysis-section">
-          <b>Module</b>
-          <div id="analysisModules"></div>
-        </div>
+      <p><b>Nachricht:</b></p>
+      <div id="modalMessage" class="modal-message"></div>
 
-        <div class="analysis-section">
-          <b>Leistungen</b>
-          <div id="analysisItems"></div>
-        </div>
+      <!-- 🔥 BUTTON -->
+      <button id="prepareOfferBtn" style="margin-top: 15px">Angebot vorbereiten</button>
+      <div id="questionContainer" style="margin-top:15px;"></div>
 
-        <div class="analysis-section">
-          <b>Projektphasen</b>
-          <div id="analysisPhases"></div>
-        </div>
-
-        <div class="questions-box">
-          <h3>Projektanalyse</h3>
-
-          <div id="analysisStatus">Status: Noch nicht analysiert</div>
-
-          <!-- 🔥 DAS IST DER ENTSCHEIDENDE FIX -->
-          <div id="wizardContainer" style="margin-top: 15px"></div>
-        </div>
-
-        <div class="analysis-total" id="analysisPrice">
-          <!-- 🧠 INTELLIGENZ-HINWEIS -->
-          <div style="font-size: 12px; color: #666; margin-bottom: 10px">
-            🧠 Automatisch optimiertes Angebot basierend auf Ihren Angaben
-          </div>
-
-          <!-- 💰 PREIS -->
-          <div id="livePrice" style="font-size: 24px; font-weight: bold">0 €</div>
-
-          <!-- 📋 BREAKDOWN -->
-          <div id="priceBreakdown" style="margin-top: 10px"></div>
-        </div>
-      </div>
-
-      <div class="analysis-section">
-        <b>Erklärung</b>
-        <div id="analysisExplanation"></div>
-      </div>
-
-      <div id="tracePanel" class="trace-panel">
-        <h3>System Trace</h3>
-        <div id="traceContent">Trace wird geladen...</div>
-      </div>
-
-      <div id="monitorPanel" class="monitor-panel">
-        <h3>System Monitor</h3>
-        <div id="monitorLog"></div>
-      </div>
-    </div>
-
-    <div id="leadsContainer"></div>
-
-    <div class="modal-actions">
-      <button id="startAnalysisBtn">Analyse starten</button>
-      <button id="btnOffer" class="btn-primary">Angebot erstellen</button>
+      <!-- Ergebnis -->
+      <div id="offerResult" style="margin-top: 15px"></div>
     </div>
   </div>
 </div>
 
-{% endblock %} {% block scripts %}
-<script type="module" src="/static/js/dashboard.js"></script>
-{% endblock %}
+{% endblock %} {% block scripts %} {{ super() }} {% endblock %}

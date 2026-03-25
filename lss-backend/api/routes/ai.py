@@ -1,3 +1,7 @@
+# =========================================================
+# IMPORTS
+# =========================================================
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
@@ -9,16 +13,15 @@ from services.lead_analysis_v2 import analyze_lead_v2
 from services.question_engine import load_project_questions
 
 from engines.lead_state_engine import next_state_after_analysis
-from engines.catalog_engine import load_services
 from engines.explanation_engine import explain_items
 from engines.lead_scoring import calculate_score
 
 router = APIRouter()
 
 
-# --------------------------------------------------
+# =========================================================
 # HELPER
-# --------------------------------------------------
+# =========================================================
 
 def get_project_key(project_name: str) -> str:
     if not project_name:
@@ -32,9 +35,9 @@ def get_project_key(project_name: str) -> str:
     return "website"
 
 
-# --------------------------------------------------
+# =========================================================
 # MAIN ROUTE
-# --------------------------------------------------
+# =========================================================
 
 @router.post("/analyze-lead/{lead_id}")
 def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
@@ -107,24 +110,19 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
         print("🔥 ANALYSIS FINAL:", analysis)
 
         # -------------------------------------------------
-        # 3. SERVICES (BASIS)
+        # 3. ITEMS (🔥 FIX – IMMER DEFINIERT)
         # -------------------------------------------------
 
-        item_ids = []
+        items = analysis.get("items") or []
 
-        try:
-            items = load_services(item_ids) or []
-        except Exception as e:
-            print("⚠️ SERVICES ERROR:", e)
+        # Falls leer → wenigstens stabil bleiben
+        if not isinstance(items, list):
             items = []
 
-        try:
-            total = sum((item or {}).get("price", 0) for item in items)
-        except Exception:
-            total = 0
+        total = 0
 
         # -------------------------------------------------
-        # 4. EXPLANATION (🔥 NEU SAUBER)
+        # 4. EXPLANATION
         # -------------------------------------------------
 
         try:
@@ -136,7 +134,10 @@ def analyze_lead(lead_id: int, db: Session = Depends(get_db)):
             }
 
             explanations = explain_items(
-                [item.get("name", "") for item in items],
+                [
+                    item.get("name", "") if isinstance(item, dict) else str(item)
+                    for item in items
+                ],
                 context
             ) or []
 

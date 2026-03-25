@@ -1,109 +1,154 @@
-def generate_offer(result: dict, answers: dict = None):
+# =========================================================
+# OFFER SERVICE (FINAL – CLEAN & STABLE)
+# =========================================================
 
-    answers = answers or {}
+from engines.decision_engine import decide_items
+from engines.pricing_engine import calculate_price
+from engines.package_engine import build_packages
+from engines.offer_engine import build_offer
 
-    print("🧠 OFFER ANSWERS:", answers)
+from services.context_builder import build_context
+from services.rules_loader import load_rules
 
-    positions = []
-    total = 0
 
-    modules = {}
+# =========================================================
+# HAUPTFUNKTION
+# =========================================================
 
-    # ===================================================
-    # 1. BASIS: TASKS AUS PROJECT ENGINE
-    # ===================================================
+def generate_offer(lead, analysis: dict, answers: dict, db):
+    """
+    Zentrale Orchestrierung:
+    Lead → Context → Decision → Pricing → Packages → Offer
+    """
 
-    for task in result.get("tasks", []):
-        module = task["module"]
+    print("\n==============================")
+    print("🚀 GENERATE OFFER START")
+    print("==============================")
 
-        if module not in modules:
-            modules[module] = {
-                "tasks": [],
-                "total": 0
-            }
+    # --------------------------------------------------
+    # 1. CONTEXT
+    # --------------------------------------------------
 
-        modules[module]["tasks"].append(task)
-        modules[module]["total"] += task["cost"]
-        total += task["cost"]
+    context = build_context(analysis, answers, db)
 
-    # ===================================================
-    # 2. 🔥 DYNAMIK ÜBER ANSWERS
-    # ===================================================
+    if not context:
+        raise ValueError("❌ Kein Context erzeugt")
 
-    # 👉 Seiten beeinflussen Preis
-    pages = int(answers.get("pages", 1))
+    # --------------------------------------------------
+    # 3. DECISION ENGINE
+    # --------------------------------------------------
 
-    if pages > 1:
-        extra_pages_cost = (pages - 1) * 120  # dein Hebel
+    items, decision_context = decide_items(context, db)
 
-        modules.setdefault("Website", {
-            "tasks": [],
-            "total": 0
-        })
+    if not items:
+        raise ValueError("❌ Keine Items entschieden")
 
-        modules["Website"]["tasks"].append({
-            "task": f"Zusätzliche Seiten ({pages})",
-            "hours": 0,
-            "rate": 0,
-            "cost": extra_pages_cost
-        })
+    print("🧠 ITEMS:", items)
 
-        modules["Website"]["total"] += extra_pages_cost
-        total += extra_pages_cost
+    # --------------------------------------------------
+    # 4. PRICING (🔥 DB)
+    # --------------------------------------------------
 
-    # 👉 SEO optional
-    if answers.get("seo") == "Ja":
+    total, breakdown = calculate_price(context, items, db)
 
-        seo_cost = 800
+    if total is None:
+        raise ValueError("❌ Pricing fehlgeschlagen")
 
-        modules.setdefault("SEO", {
-            "tasks": [],
-            "total": 0
-        })
+    # --------------------------------------------------
+    # 5. PACKAGES
+    # --------------------------------------------------
 
-        modules["SEO"]["tasks"].append({
-            "task": "SEO Grundoptimierung",
-            "hours": 8,
-            "rate": 100,
-            "cost": seo_cost
-        })
+    packages = build_packages(breakdown, total, context)
 
-        modules["SEO"]["total"] += seo_cost
-        total += seo_cost
+    # --------------------------------------------------
+    # 6. OFFER ENGINE
+    # --------------------------------------------------
 
-    # ===================================================
-    # 3. POSITIONEN BAUEN
-    # ===================================================
+    offer = build_offer(
+        lead=lead,
+        context=context,
+        breakdown=breakdown,
+        total=total,
+        packages=packages
+    )
 
-    for module_name, data in modules.items():
-        positions.append({
-            "title": module_name,
-            "tasks": data["tasks"],
-            "total": round(data["total"], 2)
-        })
+    # --------------------------------------------------
+    # 7. METADATEN
+    # --------------------------------------------------
 
-    # ===================================================
-    # 4. TEXT GENERIEREN
-    # ===================================================
+    offer["meta"] = {
+        "project": context.get("project"),
+        "industry": context.get("industry"),
+        "request_type": context.get("request_type"),
+        "decision_context": decision_context
+    }
 
-    lines = []
-    lines.append("ANGEBOT")
-    lines.append("")
+    print("✅ OFFER ERSTELLT")
+    print("==============================\n")
 
-    for pos in positions:
-        lines.append(f"{pos['title']}: {pos['total']} €")
+    return offer
 
-        for t in pos["tasks"]:
-            lines.append(
-                f"  - {t['task']} ({t.get('hours', 0)}h x {t.get('rate', 0)}€ = {t['cost']}€)"
-            )
 
-        lines.append("")
+# =========================================================
+# DEBUG VERSION
+# =========================================================
 
-    lines.append(f"GESAMT: {round(total, 2)} €")
+def generate_offer_debug(lead, analysis: dict, answers: dict, db):
+
+    print("\n🐞 DEBUG MODE")
+
+    context = build_context(analysis, answers, db)
+
+    rules = load_rules("data/rules.json")
+
+    items, decision_context = decide_items(context, rules)
+    total, breakdown = calculate_price(context, items, db)
+    packages = build_packages(breakdown, total, context)
+
+    offer = build_offer(
+        lead=lead,
+        context=context,
+        breakdown=breakdown,
+        total=total,
+        packages=packages
+    )
 
     return {
-        "positions": positions,
-        "total": round(total, 2),
-        "text": "\n".join(lines)
+        "context": context,
+        "items": items,
+        "decision_context": decision_context,
+        "pricing": {
+            "total": total,
+            "breakdown": breakdown
+        },
+        "packages": packages,
+        "offer": offer
+    }
+
+
+# =========================================================
+# PDF GENERATION
+# =========================================================
+
+def generate_offer_with_pdf(lead, analysis: dict, answers: dict, db):
+
+    from services.pdf_service import generate_offer_pdf
+
+    offer = generate_offer(lead, analysis, answers, db)
+
+    filename = f"angebot_{lead.id}.pdf"
+
+    generate_offer_pdf(
+        offer=offer,
+        company=offer.get("meta", {}),
+        meta={
+            "customer_name": lead.name,
+            "title": "Individuelles Angebot"
+        },
+        filename=f"static/{filename}"
+    )
+
+    return {
+        "offer": offer,
+        "pdf": filename
     }

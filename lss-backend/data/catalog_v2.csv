@@ -1,15 +1,6 @@
-name,category,price,calc_type,depends_on
-project_base,strategie,500,fixed,
-analysis,strategie,400,fixed,
-concept,strategie,600,fixed,
-design_per_page,web,120,per_unit,pages
-dev_per_page,web,150,per_unit,pages
-cms_setup,web,320,fixed,
-performance_boost,web,300,fixed,
-content_per_page,content,80,per_unit,pages
-seo_setup,seo,400,fixed,
-seo_per_page,seo,60,per_unit,pages
-seo_monitoring,seo,120,fixed,
-branding,design,1200,fixed,
-logo,design,850,fixed,
-language_multiplier,modifier,1,multiplier,languages
+key,name,category,description,base_price,unit
+project_base,Projektbasis,website,Grundlage des Projekts,500,projekt
+analysis,Analyse,website,Analyse des Ist-Zustands,300,projekt
+concept,Konzept,website,Struktur und Planung,400,projekt
+design_per_page,Design pro Seite,website,Gestaltung pro Seite,150,seite
+dev_per_page,Umsetzung pro Seite,website,Technische Umsetzung,200,seite

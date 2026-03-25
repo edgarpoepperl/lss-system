@@ -4,7 +4,7 @@ from pydantic import BaseModel
 from sqlalchemy import text
 
 from database.connection import engine
-from engines.offer_engine import build_offer
+from services.offer_service import generate_offer
 
 router = APIRouter(prefix="/marketplace", tags=["Marketplace"])
 

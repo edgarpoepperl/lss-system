@@ -1,121 +1,140 @@
+from fastapi import APIRouter, Depends, HTTPException
+from sqlalchemy.orm import Session
+
+from database.session import get_db
+from database.models import Lead
+
+router = APIRouter()
+
+
+@router.put("/leads/{lead_id}/status")
+def update_lead_status(lead_id: int, status: str, db: Session = Depends(get_db)):
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead nicht gefunden")
+
+    lead.status = status
+    db.commit()
+    db.refresh(lead)
+
+    return {"success": True, "status": lead.status}
+
+// =========================================================
+// LOAD LEADS
+// =========================================================
+
 export async function loadLeads() {
-  console.log('🚀 LOAD LEADS');
+  console.log("🚀 LOAD LEADS START");
 
   try {
-    const res = await fetch('/leads');
+    const res = await fetch("/leads");
 
     if (!res.ok) {
-      console.error('❌ API ERROR:', res.status);
-      return;
+      throw new Error("API Fehler: " + res.status);
     }
 
     const leads = await res.json();
-    console.log('🔥 LEADS:', leads);
 
-    // 👉 ALLE COLUMNS LEEREN
-    document.querySelectorAll('.lead-list').forEach((col) => {
-      col.innerHTML = '';
-    });
+    console.log("✅ LEADS:", leads);
 
-    // 👉 SORTIERUNG NACH SCORE (🔥 WICHTIG)
-    leads.sort((a, b) => (b.score || 0) - (a.score || 0));
+    renderLeads(leads);
 
-    leads.forEach((lead) => {
-      // ----------------------------------
-      // STATUS NORMALISIEREN (🔥 FIX)
-      // ----------------------------------
-
-      let status = (lead.status || 'new').toLowerCase();
-
-      // 👉 Fallback für alte deutsche Werte
-      const statusMap = {
-        neu: 'new',
-        analyse: 'analysis',
-        angebot: 'offer',
-        gesendet: 'sent',
-        gewonnen: 'won',
-        verloren: 'lost'
-      };
-
-      status = statusMap[status] || status;
-
-      const score = lead.score ?? 0;
-
-      console.log('👉 LEAD:', lead.name, 'STATUS:', status, 'SCORE:', score);
-
-      const column = document.querySelector(`.pipeline-column[data-status="${status}"] .lead-list`);
-
-      if (!column) {
-        console.warn('❌ STATUS MATCH FAIL:', status, lead);
-        return;
-      }
-
-      const card = document.createElement('div');
-
-      // ----------------------------------
-      // SCORE LOGIK
-      // ----------------------------------
-
-      let scoreClass = 'score-cold';
-
-      if (score >= 80) {
-        scoreClass = 'score-hot';
-      } else if (score >= 50) {
-        scoreClass = 'score-warm';
-      }
-
-      card.className = `lead-card ${scoreClass}`;
-      card.draggable = true;
-
-      card.dataset.id = lead.id;
-      card.dataset.status = status;
-
-      // ----------------------------------
-      // UI
-      // ----------------------------------
-
-      card.innerHTML = `
-        <div class="lead-header">
-          <div class="lead-title">${lead.name || 'Unbekannt'}</div>
-        </div>
-
-        <div class="lead-message">
-          ${lead.message || ''}
-        </div>
-
-        <div class="lead-footer">
-          <div class="lead-score">Score: ${score}</div>
-        </div>
-      `;
-
-      // ----------------------------------
-      // DRAG
-      // ----------------------------------
-
-      card.addEventListener('dragstart', (e) => {
-        e.dataTransfer.setData('text/plain', lead.id);
-        card.classList.add('dragging');
-      });
-
-      card.addEventListener('dragend', () => {
-        card.classList.remove('dragging');
-      });
-
-      // ----------------------------------
-      // CLICK
-      // ----------------------------------
-
-      card.addEventListener('click', () => {
-        if (window.openLeadModal) {
-          window.openLeadModal(lead);
-        }
-      });
-
-      column.appendChild(card);
-    });
-
-    console.log('✅ LOAD LEADS DONE');
   } catch (err) {
-    console.error('💥 LOAD LEADS CRASH:', err);
+    console.error("❌ FEHLER:", err);
   }
+}
+
+
+// =========================================================
+// RENDER LEADS
+// =========================================================
+
+function renderLeads(leads) {
+  console.log("🎨 RENDER START");
+  row.style.background = "red";
+  const container = document.getElementById("leadTableBody");
+
+  if (!container) {
+    console.error("❌ Container nicht gefunden");
+    return;
+  }
+
+  container.innerHTML = "";
+
+  if (!leads || leads.length === 0) {
+    container.innerHTML = "<div>Keine Leads vorhanden</div>";
+    return;
+  }
+
+  leads.forEach((lead) => {
+    const row = document.createElement("div");
+    row.className = "lead-row";
+
+    row.innerHTML = `
+      <div>•</div>
+      <div>${lead.name || "-"}</div>
+      <div>${truncate(lead.message)}</div>
+      <div>${lead.email || "-"}</div>
+      <div>-</div>
+    `;
+
+    // 🔥 CLICK FIX
+    row.onclick = (e) => {
+      console.log("🔥 CLICK FIXED", lead);
+
+      e.stopPropagation(); // verhindert Blockaden
+
+      openModal(lead);
+    };
+
+    container.appendChild(row);
+  });
+
+  console.log("✅ RENDER DONE");
+}
+
+
+// =========================================================
+// MODAL
+// =========================================================
+
+function openModal(lead) {
+  document.getElementById("modalName").textContent = lead.name || "-";
+  document.getElementById("modalEmail").textContent = lead.email || "-";
+  document.getElementById("modalPhone").textContent = lead.phone || "-";
+  document.getElementById("modalMessage").textContent = lead.message || "-";
+
+  document.getElementById("leadModal").classList.remove("hidden");
+}
+
+function closeModal() {
+  document.getElementById("leadModal").classList.add("hidden");
+}
+
+
+// =========================================================
+// INIT
+// =========================================================
+
+document.addEventListener("DOMContentLoaded", () => {
+  console.log("DOM READY");
+
+  loadLeads();
+
+  const btn = document.getElementById("closeModal");
+
+  if (btn) {
+    btn.addEventListener("click", closeModal);
+  }
+});
+
+
+// =========================================================
+// HELPER
+// =========================================================
+
+function truncate(text, max = 80) {
+  if (!text) return "-";
+  return text.length > max ? text.substring(0, max) + "..." : text;
 }

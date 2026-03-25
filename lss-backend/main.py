@@ -1,12 +1,18 @@
+# =========================================================
+# IMPORTS
+# =========================================================
+
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+import logging
 
 # Datenbank
-from database.connection import engine, Base
-from database.session import SessionLocal
+from database.connection import engine
+from database.models import Base
 
 # Systemcheck
 from core.system_health import run_system_health_check
+from database.session import get_db
 
 # Routes
 from api.routes import (
@@ -18,51 +24,64 @@ from api.routes import (
     industry,
     questions,
     marketplace,
-    offers
+    offers,
+    company,
+    upload,
+    rules
 )
 
-# 👉 NEU: Pricing Route importieren
 from api.routes.pricing import router as pricing_router
 
 
-# --------------------------------------------------
-# App Initialisierung
-# --------------------------------------------------
+# =========================================================
+# LOGGING
+# =========================================================
+
+logging.getLogger("uvicorn.access").setLevel(logging.WARNING)
+logging.getLogger("uvicorn.error").setLevel(logging.INFO)
+
+
+# =========================================================
+# APP INIT
+# =========================================================
 
 app = FastAPI(title="EPOSS360")
 
 
-# --------------------------------------------------
-# Startup Logik
-# --------------------------------------------------
+# =========================================================
+# STARTUP EVENTS
+# =========================================================
 
-def startup_tasks():
-    db = SessionLocal()
-    run_system_health_check(db)
-    db.close()
+@app.on_event("startup")
+def startup_event():
+    print("\n🚀 EPOSS360 STARTET...\n")
+
+    # Tabellen erstellen
+    Base.metadata.create_all(bind=engine)
+
+    # Systemcheck sauber über get_db()
+    db_gen = get_db()
+    db = next(db_gen)
+
+    try:
+        run_system_health_check(db)
+    finally:
+        db.close()
+
+    print("✅ System bereit\n")
 
 
-startup_tasks()
-
-
-# --------------------------------------------------
-# Datenbank initialisieren
-# --------------------------------------------------
-
-Base.metadata.create_all(bind=engine)
-
-
-# --------------------------------------------------
-# Statische Dateien
-# --------------------------------------------------
+# =========================================================
+# STATIC FILES
+# =========================================================
 
 app.mount("/frontend", StaticFiles(directory="../frontend"), name="frontend")
 app.mount("/static", StaticFiles(directory="static"), name="static")
 
 
-# --------------------------------------------------
-# API Routes
-# --------------------------------------------------
+# =========================================================
+# ROUTES
+# =========================================================
 
 app.include_router(leads.router)
 app.include_router(ai.router)
@@ -73,15 +92,21 @@ app.include_router(admin.router)
 app.include_router(offers.router)
 app.include_router(questions.router)
 app.include_router(debug.router)
+app.include_router(company.router)
+app.include_router(upload.router)
+app.include_router(rules.router)
 
-# 👉 NEU: Pricing Engine Route
+# Pricing API
 app.include_router(pricing_router, prefix="/api")
 
 
-# --------------------------------------------------
-# Root Endpoint
-# --------------------------------------------------
+# =========================================================
+# ROOT
+# =========================================================
 
 @app.get("/")
 def root():
-    return {"message": "EPOSS360 läuft"}
+    return {
+        "status": "ok",
+        "system": "EPOSS360 läuft"
+    }

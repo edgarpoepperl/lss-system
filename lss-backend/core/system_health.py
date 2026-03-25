@@ -62,10 +62,9 @@ def run_system_health_check(db):
     print("==============================\n")
 
     modules = [
-        "engines.offer_engine",
-        "engines.decision_engine",
+        "services.offer_service",
         "services.lead_analysis_v2",
-        "engines.semantic_engine"
+        "services.question_engine",
     ]
 
     functions = [

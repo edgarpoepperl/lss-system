@@ -1,31 +1,112 @@
-from sqlalchemy.orm import Session
+import sys
+import os
+
+# 👉 wichtig für Imports
+sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), "..")))
+
 from database.session import SessionLocal
 from database.models import Lead
+from datetime import datetime
 
-leads = [
-{"name":"Autohaus Becker","email":"info@autohaus-becker.de","phone":"02662 12345","message":"Komplette Marketing Website für unser Autohaus mit SEO und Kampagnen Landingpages","score":95,"status":"analyse"},
-{"name":"Elektro Huber","email":"kontakt@elektro-huber.de","phone":"02662 44455","message":"Landingpage für Wärmepumpen Kampagne inklusive Google Ads","score":88,"status":"analyse"},
-{"name":"Malerbetrieb Roth","email":"info@maler-roth.de","phone":"02662 334455","message":"Neue Website für unseren Malerbetrieb mit SEO","score":72,"status":"analyse"},
-{"name":"Metallbau Schneider","email":"info@metallbau-schneider.de","phone":"02662 998877","message":"SEO Optimierung für unsere Firmenwebsite","score":60,"status":"analyse"},
-{"name":"Bäckerei Wagner","email":"info@baeckerei-wagner.de","phone":"02662 554433","message":"Kleine Website für unsere Bäckerei","score":35,"status":"neu"},
-{"name":"Fitnessstudio ProFit","email":"kontakt@profit-gym.de","phone":"02662 222111","message":"Website Relaunch plus Mitglieder Landingpage und Social Media Integration","score":90,"status":"angebot"}
+from services.lead_analysis_v2 import analyze_lead_v2
+from engines.lead_scoring import calculate_score
+
+import random
+
+db = SessionLocal()
+
+# --------------------------------------------------
+# TESTDATEN
+# --------------------------------------------------
+
+messages = [
+    "Ich brauche eine Website",
+    "Neue Website mit SEO",
+    "Website für mein Unternehmen",
+    "Landingpage für Kampagne",
+    "SEO Optimierung für bestehende Seite",
+    "Google Ranking verbessern",
+    "Kompletter Relaunch meiner Website",
+    "Website + Content + SEO",
+    "Online Marketing Unterstützung",
+    "Ich brauche mehr Kunden über Google",
 ]
 
-def run():
-    db: Session = SessionLocal()
-    for l in leads:
+names = [
+    "Max Mustermann",
+    "Anna Schmidt",
+    "Peter Müller",
+    "Laura Becker",
+    "Jonas Weber",
+    "Sophie Wagner",
+    "Thomas Fischer",
+    "Julia Hoffmann",
+    "Daniel Koch",
+    "Lisa Bauer",
+]
+
+
+# --------------------------------------------------
+# GENERATOR
+# --------------------------------------------------
+
+def create_leads(n=30):
+
+    for i in range(n):
+
+        message = random.choice(messages)
+        name = random.choice(names)
+
+        # --------------------------------------------------
+        # 1. ANALYSE (🔥 VOR LEAD!)
+        # --------------------------------------------------
+
+        try:
+            analysis = analyze_lead_v2(message, db=db, lead_id=None) or {}
+        except Exception as e:
+            print("⚠️ ANALYSE ERROR:", e)
+            analysis = {}
+
+        # --------------------------------------------------
+        # 2. SCORE
+        # --------------------------------------------------
+
+        try:
+            score = calculate_score(
+                message=message,
+                analysis=analysis
+            )
+        except Exception as e:
+            print("⚠️ SCORE ERROR:", e)
+            score = 0
+
+        # --------------------------------------------------
+        # 3. LEAD ERSTELLEN
+        # --------------------------------------------------
+
         lead = Lead(
-            name=l["name"],
-            email=l["email"],
-            phone=l["phone"],
-            message=l["message"],
-            score=l["score"],
-            status=l["status"]
+            name=name,
+            email=f"user{i}@example.com",
+            phone="0123456789",
+            message=message,
+            status="new",  # 👉 wichtig: kein Chaos mehr
+            created_at=datetime.utcnow(),
+            analysis=analysis,
+            score=score
         )
+
         db.add(lead)
+
+        print(f"➕ Lead {i+1}: {name} | Score: {score}")
+
     db.commit()
-    db.close()
-    print("Test-Leads erstellt")
+
+    print(f"\n✅ {n} Leads erfolgreich erstellt")
+
+
+# --------------------------------------------------
+# MAIN
+# --------------------------------------------------
 
 if __name__ == "__main__":
-    run()
+    create_leads(50)

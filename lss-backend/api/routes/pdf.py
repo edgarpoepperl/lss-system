@@ -4,9 +4,8 @@ from pydantic import BaseModel
 from pathlib import Path
 import time
 
-from services.ai_service import generate_offer
 from services.pdf_service import generate_offer_pdf
-
+from services.offer_service import generate_offer
 
 router = APIRouter(prefix="/pdf", tags=["PDF"])
 

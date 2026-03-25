@@ -1,120 +1,59 @@
-def calculate_price(context: dict, items: list, catalog: dict):
-    """
-    Berechnet Preise basierend auf:
-    - context (z. B. pages, languages, complexity)
-    - items (Decision Engine Output)
-    - catalog (Preisdaten)
+# =========================================================
+# PRICING ENGINE (DB VERSION)
+# =========================================================
 
-    Unterstützt:
-    - fixed
-    - per_unit
-    - multiplier
-    """
+from database.models import CatalogItem
+
+
+# =========================================================
+# MAIN
+# =========================================================
+
+def calculate_price(context: dict, item_keys: list, db):
 
     print("\n💰 PRICING ENGINE START")
-    print("Context:", context)
-    print("Items:", items)
 
-    total = 0.0
     breakdown = []
+    total = 0
 
-    # --------------------------------------------------
-    # 1. ITEMS BERECHNEN
-    # --------------------------------------------------
+    for key in item_keys:
 
-    for item_name in items:
+        # --------------------------------------------------
+        # ITEM AUS DB HOLEN
+        # --------------------------------------------------
 
-        item = catalog.get(item_name)
+        item = db.query(CatalogItem).filter(CatalogItem.key == key).first()
 
         if not item:
-            print(f"⚠️ ITEM NICHT IM KATALOG: {item_name}")
+            print(f"⚠️ ITEM NICHT GEFUNDEN: {key}")
             continue
 
-        calc_type = item.get("calc_type", "fixed")
-        base_price = float(item.get("price", 0))
-        depends_on = item.get("depends_on")
-
-        value = 1
-        price = 0.0
+        base_price = item.base_price or 0
+        unit = item.unit or "projekt"
 
         # --------------------------------------------------
-        # FIXED
+        # MENGE BESTIMMEN
         # --------------------------------------------------
-        if calc_type == "fixed":
-            price = base_price
 
-        # --------------------------------------------------
-        # PER UNIT (z. B. pages)
-        # --------------------------------------------------
-        elif calc_type == "per_unit":
-
-            value = context.get(depends_on, 1)
-
-            try:
-                value = float(value)
-            except:
-                value = 1
-
-            # 👉 Schutz gegen 0
-            value = max(1, value)
-
-            price = base_price * value
-
-        # --------------------------------------------------
-        # MULTIPLIER (nur merken, später anwenden)
-        # --------------------------------------------------
-        elif calc_type == "multiplier":
-            continue  # später behandeln
-
+        if unit == "seite":
+            qty = context.get("pages", 1)
         else:
-            print(f"⚠️ UNBEKANNTER CALC_TYPE: {calc_type}")
-            price = base_price
+            qty = 1
 
-        breakdown.append({
-            "name": item_name,
-            "price": round(price, 2),
-            "calc_type": calc_type,
-            "unit": depends_on,
-            "quantity": value
-        })
-
+        price = base_price * qty
         total += price
 
-    # --------------------------------------------------
-    # 2. MULTIPLIER ANWENDEN
-    # --------------------------------------------------
+        breakdown.append({
+            "key": key,
+            "name": item.name,
+            "description": item.description,
+            "unit": unit,
+            "quantity": qty,
+            "price": price
+        })
 
-    for item_name, item in catalog.items():
+        print(f"→ {item.name}: {price} €")
 
-        if item.get("calc_type") == "multiplier":
-
-            key = item.get("depends_on")
-            factor = context.get(key, 1)
-
-            try:
-                factor = float(factor)
-            except:
-                factor = 1
-
-            print(f"🔁 MULTIPLIER: {key} → {factor}")
-
-            total *= factor
-
-    # --------------------------------------------------
-    # 3. MINDESTPREIS (optional)
-    # --------------------------------------------------
-
-    if total < 300:
-        print("⚠️ MINDESTPREIS ANGEWENDET")
-        total = 300
-
-    # --------------------------------------------------
-    # 4. FINAL
-    # --------------------------------------------------
-
-    total = round(total, 2)
-
-    print("💰 FINAL TOTAL:", total)
-    print("📋 BREAKDOWN:", breakdown)
+    print("💰 TOTAL:", total)
 
     return total, breakdown

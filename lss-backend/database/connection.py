@@ -1,12 +1,17 @@
 from sqlalchemy import create_engine
-from sqlalchemy.ext.declarative import declarative_base
 from sqlalchemy.orm import sessionmaker
 
-SQLALCHEMY_DATABASE_URL = "postgresql://edgarpoepperl@localhost/eposs360"
+# 👉 ZUERST definieren
+DATABASE_URL = "postgresql://edgarpoepperl@localhost/eposs360"
 
+# 👉 DANN debuggen
+print(">>> CONNECTION FILE GELADEN <<<")
+print(">>> DB URL:", DATABASE_URL)
+
+# 👉 DANN engine bauen
 engine = create_engine(
-    SQLALCHEMY_DATABASE_URL,
-    echo=True
+    DATABASE_URL,
+    echo=False
 )
 
 SessionLocal = sessionmaker(
@@ -14,13 +19,3 @@ SessionLocal = sessionmaker(
     autoflush=False,
     bind=engine
 )
-
-Base = declarative_base()
-
-# 👉 DAS HAT GEFÄHLT
-def get_db():
-    db = SessionLocal()
-    try:
-        yield db
-    finally:
-        db.close()

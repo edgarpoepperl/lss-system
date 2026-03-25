@@ -1,74 +1,83 @@
-from fastapi import APIRouter, Depends
+# =========================================================
+# QUESTIONS ROUTES (MATCHES YOUR DB)
+# =========================================================
+
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from sqlalchemy import text
 
 from database.session import get_db
+from database.models import Lead
 
-router = APIRouter()
+from services.lead_analysis_v2 import analyze_lead
+
+router = APIRouter(prefix="/questions", tags=["questions"])
 
 
-@router.get("/questions/{project}")
-def get_project_questions(project: str, db: Session = Depends(get_db)):
+# =========================================================
+# GET QUESTIONS FOR LEAD
+# =========================================================
+
+@router.get("/{lead_id}")
+def get_questions(lead_id: int, db: Session = Depends(get_db)):
+
+    print("\n==============================")
+    print("❓ LOAD QUESTIONS")
+    print("==============================")
+
+    # --------------------------------------------------
+    # 1. LEAD LADEN
+    # --------------------------------------------------
+
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
+
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead nicht gefunden")
+
+    # --------------------------------------------------
+    # 2. ANALYSE → PROJECT
+    # --------------------------------------------------
+
+    try:
+        analysis = analyze_lead(lead)
+        project = analysis.get("project", "general")
+    except Exception as e:
+        print("❌ Analyse Fehler:", e)
+        project = "general"
+
+    print(f"📌 Projekt: {project}")
+
+    # --------------------------------------------------
+    # 3. FRAGEN LADEN
+    # --------------------------------------------------
 
     rows = db.execute(text("""
         SELECT
+            id,
             question,
-            explanation,
-            answer_type,
-            options_json,
-            required
+            type,
+            options
         FROM project_questions
         WHERE project_key = :project
            OR project_key = 'general'
-        AND active = true
         ORDER BY position
     """), {"project": project}).fetchall()
+
+    # --------------------------------------------------
+    # 4. FORMAT FÜR FRONTEND
+    # --------------------------------------------------
 
     questions = []
 
     for r in rows:
         questions.append({
+            "id": r.id,
+            "key": r.id,  # 🔥 wichtig für answers
             "question": r.question,
-            "explanation": r.explanation,
-            "type": r.answer_type,
-            "options": r.options_json,
-            "required": r.required
+            "type": r.type or "text",
+            "options": r.options or []
         })
 
+    print(f"✅ {len(questions)} Fragen geladen")
+
     return questions
-
-@router.post("/answers/{lead_id}")
-def save_answer(lead_id:int,data:dict,db:Session=Depends(get_db)):
-
-    db.execute(text("""
-        INSERT INTO lead_answers
-        (lead_id,question_key,answer)
-        VALUES (:lead_id,:question_key,:answer)
-
-        ON CONFLICT (lead_id,question_key)
-        DO UPDATE SET answer = EXCLUDED.answer
-    """),{
-        "lead_id":lead_id,
-        "question_key":data["question_key"],
-        "answer":data["answer"]
-    })
-
-    db.commit()
-
-    return {"status":"ok"}
-
-@router.get("/answers/{lead_id}")
-def get_answers(lead_id:int,db:Session=Depends(get_db)):
-
-    rows=db.execute(text("""
-        SELECT question_key,answer
-        FROM lead_answers
-        WHERE lead_id=:lead
-    """),{"lead":lead_id}).fetchall()
-
-    answers={}
-
-    for r in rows:
-        answers[r.question_key]=r.answer
-
-    return answers

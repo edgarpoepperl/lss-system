@@ -1,4 +1,4 @@
-import { getLeadId, getAnswers } from './state.js';
+import { getLeadId, getAnswers, setItems, setPrice } from './state.js';
 import { monitorLog } from './monitor.js';
 import { loadLeads } from './leads.js';
 
@@ -8,102 +8,88 @@ import { loadLeads } from './leads.js';
 
 let offerRunning = false;
 
-export function isOfferRunning() {
-  return offerRunning;
-}
-
 // =========================================================
-// UI HELPERS
+// UI BUTTON
 // =========================================================
-
-function setStatus(text) {
-  const el = document.getElementById('offerStatus');
-  if (el) el.innerText = text;
-}
 
 function setButton(state) {
   const btn = document.getElementById('btnOffer');
   if (!btn) return;
 
-  switch (state) {
-    case 'loading':
-      btn.disabled = true;
-      btn.innerText = 'Berechne...';
-      break;
-
-    case 'done':
-      btn.disabled = false;
-      btn.innerText = 'Angebot neu erstellen';
-      break;
-
-    case 'error':
-      btn.disabled = false;
-      btn.innerText = 'Erneut versuchen';
-      break;
-
-    default:
-      btn.disabled = false;
-      btn.innerText = 'Angebot erstellen';
+  if (state === 'loading') {
+    btn.disabled = true;
+    btn.innerText = 'Berechne...';
+  } else if (state === 'done') {
+    btn.disabled = false;
+    btn.innerText = 'Angebot neu erstellen';
+  } else if (state === 'error') {
+    btn.disabled = false;
+    btn.innerText = 'Erneut versuchen';
+  } else {
+    btn.disabled = false;
+    btn.innerText = 'Angebot erstellen';
   }
 }
 
 // =========================================================
-// GENERATE OFFER
+// NORMALIZE ANSWERS (🔥 HIER PASSIERT DIE MAGIE)
 // =========================================================
 
-export async function generateOffer(updatePipeline = true) {
+function normalizeAnswers(raw) {
+  return {
+    pages: Number(raw.q_2 || raw.pages || 1),
+    seo: raw.q_3 === 'yes' || raw.seo === true,
+    content: raw.content === true
+  };
+}
+
+// =========================================================
+// MAIN
+// =========================================================
+
+export async function generateOffer() {
   const leadId = getLeadId();
-  const answers = getAnswers();
+  const rawAnswers = getAnswers();
 
   if (!leadId) {
     console.warn('❌ Keine Lead-ID');
     return;
   }
 
-  // 👉 verhindert Spam bei Live-Berechnung
-  if (offerRunning && !updatePipeline) return;
-
+  if (offerRunning) return;
   offerRunning = true;
 
-  if (updatePipeline) {
-    setButton('loading');
-    setStatus('Angebot wird erstellt...');
-  }
+  const answers = normalizeAnswers(rawAnswers);
 
-  console.log('💰 OFFER START', leadId, answers);
+  console.log('🧠 RAW ANSWERS:', rawAnswers);
+  console.log('🧠 NORMALIZED:', answers);
+
+  setButton('loading');
 
   try {
-    const res = await fetch(`http://127.0.0.1:8000/generate-offer/${leadId}`, {
+    const res = await fetch(`/generate-offer/${leadId}`, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
+      headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ answers })
     });
 
     if (!res.ok) {
-      console.error('❌ OFFER HTTP ERROR:', res.status);
-
-      setButton('error');
-      setStatus(`Fehler (${res.status})`);
-      monitorLog(`Angebot fehlgeschlagen (${res.status})`);
-
-      return;
+      throw new Error(`HTTP ${res.status}`);
     }
 
     const data = await res.json();
 
-    console.log('✅ OFFER RESULT:', data);
-
-    if (!data || typeof data !== 'object') {
-      console.error('❌ UNGÜLTIGES ANGEBOT', data);
-      return;
-    }
-
-    monitorLog('Angebot berechnet');
+    console.log('💰 OFFER RESULT:', data);
 
     // =====================================================
-    // 🔥 PREIS AKTUALISIEREN
+    // STATE
+    // =====================================================
+
+    setItems(data.items || []);
+    setPrice(data.total || 0);
+
+    // =====================================================
+    // UI: PRICE
     // =====================================================
 
     const priceEl = document.getElementById('analysisPrice');
@@ -113,7 +99,7 @@ export async function generateOffer(updatePipeline = true) {
     }
 
     // =====================================================
-    // 🔥 ITEMS AKTUALISIEREN
+    // UI: ITEMS (BREAKDOWN)
     // =====================================================
 
     const itemsEl = document.getElementById('analysisItems');
@@ -123,75 +109,70 @@ export async function generateOffer(updatePipeline = true) {
 
       (data.items || []).forEach((i) => {
         const div = document.createElement('div');
-        div.textContent = `${i.name} – ${Number(i.price || 0).toFixed(2)} €`;
+
+        div.style.marginBottom = '10px';
+
+        div.innerHTML = `
+          <b>${i.name}</b><br>
+          ${Number(i.base_price || 0).toFixed(2)} € × ${i.quantity || 1}
+          = <b>${Number(i.price || 0).toFixed(2)} €</b>
+        `;
+
         itemsEl.appendChild(div);
       });
     }
 
     // =====================================================
-    // 🔥 PDF LINK
+    // UI: EXPLANATION
     // =====================================================
 
-    if (data.file) {
-      const link = document.getElementById('offerDownload');
+    const explanationEl = document.getElementById('analysisExplanation');
 
-      if (link) {
-        link.href = data.file;
-        link.style.display = 'block';
-      }
+    if (explanationEl) {
+      explanationEl.innerHTML = '';
+
+      (data.explanations || []).forEach((e) => {
+        const div = document.createElement('div');
+        div.style.marginBottom = '8px';
+        div.textContent = e;
+        explanationEl.appendChild(div);
+      });
     }
 
     // =====================================================
-    // 🔥 PIPELINE UPDATE (nur final)
+    // UI: PACKAGES
     // =====================================================
 
-    if (updatePipeline) {
-      await loadLeads();
-      setButton('done');
-      setStatus('Angebot fertig');
+    const packagesEl = document.getElementById('analysisPackages');
+
+    if (packagesEl) {
+      packagesEl.innerHTML = '';
+
+      (data.packages || []).forEach((p) => {
+        const div = document.createElement('div');
+
+        div.style.border = '1px solid #ddd';
+        div.style.padding = '10px';
+        div.style.marginBottom = '10px';
+
+        div.innerHTML = `
+          <b>${p.name}</b><br>
+          ${Number(p.price || 0).toFixed(2)} €
+        `;
+
+        packagesEl.appendChild(div);
+      });
     }
+
+    monitorLog('Angebot berechnet');
+
+    await loadLeads();
+
+    setButton('done');
   } catch (err) {
-    console.error('🔥 OFFER EXCEPTION', err);
-
+    console.error('❌ OFFER ERROR:', err);
     setButton('error');
-    setStatus('Technischer Fehler');
-
-    monitorLog('Angebot Fehler');
   } finally {
     offerRunning = false;
   }
-}
-
-export function updatePriceUI(result) {
-  const breakdownEl = document.getElementById('priceBreakdown');
-  if (!breakdownEl) return;
-
-  breakdownEl.innerHTML = '';
-
-  result.items.forEach((item, index) => {
-    const explanation = result.explanations?.[index]?.explanation || '';
-    const benefit = result.explanations?.[index]?.benefit || '';
-    const source = result.decision?.[index]?.source || 'system';
-
-    const badge = source === 'user' ? '👤 ausgewählt' : '🧠 empfohlen';
-
-    const row = document.createElement('div');
-
-    row.innerHTML = `
-            <div style="margin-bottom:12px;">
-                <b>${item.name}</b>: ${item.price} €
-                <div style="font-size:11px; color:#999;">
-                    ${badge}
-                </div>
-                <div style="font-size:12px; color:#666;">
-                    ${explanation}
-                </div>
-                <div style="font-size:12px; color:#2a7;">
-                    ${benefit}
-                </div>
-            </div>
-        `;
-
-    breakdownEl.appendChild(row);
-  });
 }

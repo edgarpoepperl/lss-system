@@ -1,13 +1,14 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, Depends
 from pydantic import BaseModel
+from sqlalchemy.orm import Session
 
-from engines.offer_engine import build_offer
+from database.session import get_db
+from services.offer_service import generate_offer
 
 router = APIRouter(prefix="/industry", tags=["Industry"])
 
 
 class IndustryRequest(BaseModel):
-
     company_name: str
     project_title: str
     description: str
@@ -15,13 +16,19 @@ class IndustryRequest(BaseModel):
 
 
 @router.post("/request-project")
-def create_industry_project(data: IndustryRequest):
+def create_industry_project(
+    data: IndustryRequest,
+    db: Session = Depends(get_db)
+):
 
-    offer = build_offer(
-        message=data.description,
-        answers={},
-        db=db
-    )
+    try:
+        offer = generate_offer(
+            message=data.description,
+            db=db
+        )
+    except Exception as e:
+        print("❌ OFFER ERROR:", e)
+        offer = {}
 
     return {
         "company": data.company_name,

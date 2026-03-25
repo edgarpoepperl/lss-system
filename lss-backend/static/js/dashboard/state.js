@@ -155,3 +155,23 @@ export function getPrice() {
 export function setPrice(price) {
   state.currentAnalysisPrice = Number(price || 0);
 }
+
+// ===================================================
+// ANSWERS (FIXED)
+// ===================================================
+
+export function setAnswers(newAnswers) {
+  if (!newAnswers || typeof newAnswers !== 'object') return;
+
+  state.answers = {
+    ...state.answers,
+    ...newAnswers
+  };
+
+  console.log('🧠 SET ANSWERS:', state.answers);
+}
+
+export function resetAnswers() {
+  state.answers = {};
+  console.log('🔄 RESET ANSWERS');
+}

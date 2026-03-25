@@ -1,0 +1,66 @@
+.package-card {
+  border: 1px solid #ccc;
+  padding: 15px;
+  margin-bottom: 15px;
+  border-radius: 10px;
+  background: white;
+}
+
+.package-card.pro {
+  border: 2px solid black;
+  transform: scale(1.03);
+  background: #f5f5f5;
+}
+
+.badge {
+  background: black;
+  color: white;
+  padding: 2px 6px;
+  margin-left: 10px;
+  font-size: 12px;
+}
+
+.old-price {
+  text-decoration: line-through;
+  color: #888;
+  font-size: 14px;
+}
+
+.new-price {
+  font-size: 22px;
+  font-weight: bold;
+}
+
+.urgency {
+  color: red;
+  font-size: 13px;
+  margin-top: 5px;
+}
+
+.btn-primary {
+  margin-top: 10px;
+  padding: 10px;
+  width: 100%;
+  background: black;
+  color: white;
+  border: none;
+  cursor: pointer;
+}
+
+.analysis-item {
+  display: flex;
+  justify-content: space-between;
+  padding: 5px 0;
+}
+
+.objections {
+  margin-top: 20px;
+  font-size: 14px;
+}
+
+.roi-box {
+  background: #eef6ff;
+  padding: 15px;
+  margin-top: 20px;
+  border-left: 4px solid #007bff;
+}

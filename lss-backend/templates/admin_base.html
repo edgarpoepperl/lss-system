@@ -4,20 +4,32 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>{{ page_title or "EPOSS360" }}</title>
+
     <link rel="icon" href="/static/favicon.ico" />
+
+    <!-- CSS -->
     <link rel="stylesheet" href="/static/css/base.css" />
     <link rel="stylesheet" href="/static/css/layout.css" />
     <link rel="stylesheet" href="/static/css/pipeline.css" />
     <link rel="stylesheet" href="/static/css/components.css" />
     <link rel="stylesheet" href="/static/css/admin.css" />
     <link rel="stylesheet" href="/static/css/responsive.css" />
+    <link rel="stylesheet" href="/static/css/dashboard.css" />
+
+    <!-- DEBUG MARKER -->
+    <script>
+      console.log('HTML geladen: admin_base.html');
+    </script>
   </head>
+
   <body>
     <div class="saas-app">
+      <!-- SIDEBAR -->
       <aside class="saas-sidebar">
         <div class="saas-logo">
           <img src="/static/logo/eposs360.svg" alt="EPOSS360" />
         </div>
+
         <nav class="saas-nav">
           <a href="/admin/dashboard">Dashboard</a>
           <a href="/admin/catalog">Leistungskatalog</a>
@@ -26,6 +38,7 @@
         </nav>
       </aside>
 
+      <!-- MAIN -->
       <main class="saas-main">
         <header class="saas-topbar">
           <div>
@@ -38,7 +51,26 @@
       </main>
     </div>
 
-    {% block scripts %}{% endblock %}
-    <script type="module" src="/static/js/dashboard.js"></script>
+    <!-- DEBUG: Container Check -->
+    <script>
+      window.addEventListener('DOMContentLoaded', () => {
+        console.log('DOM vollständig geladen');
+
+        const container = document.getElementById('leadsContainer');
+        if (!container) {
+          console.warn('⚠️ leadsContainer NICHT gefunden (ok auf Nicht-Dashboard-Seiten)');
+        } else {
+          console.log('✅ leadsContainer gefunden');
+        }
+      });
+    </script>
+
+    <!-- SCRIPTS -->
+    {% block scripts %}
+
+    <!-- EIN EINZIGER Einstiegspunkt -->
+    <script type="module" src="/static/js/dashboard/init.js"></script>
+
+    {% endblock %}
   </body>
 </html>

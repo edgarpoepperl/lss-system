@@ -1,269 +1,106 @@
-import { getAnalysis, setAnswer, getAnswers } from './state.js';
-import { monitorLog } from './monitor.js';
-import { generateOffer } from './offer.js';
-import { updatePriceUI } from './offer.js';
-// =========================================================
-// STATE
-// =========================================================
-
-let questions = [];
-let currentIndex = 0;
-let debounceTimer = null;
+import { setAnswer, setAnswers, getAnswers } from './state.js';
 
 // =========================================================
-// INIT
-// =========================================================
-function buildContext() {
-  const answers = getAnswers();
-  const analysis = getAnalysis();
-
-  return {
-    project: analysis?.project || 'website',
-
-    pages: Number(answers.pages || answers.seiten || 0),
-    languages: Number(answers.languages || 1),
-    complexity: Number(answers.complexity || 1),
-
-    features: extractFeatures(answers),
-    options: extractOptions(answers)
-  };
-}
-
-async function calculateLivePrice(context) {
-  try {
-    const response = await fetch('/api/calculate', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json'
-      },
-      body: JSON.stringify(context)
-    });
-
-    return await response.json();
-  } catch (error) {
-    console.error('❌ API Fehler:', error);
-    return null;
-  }
-}
-
-async function updateLivePrice() {
-  const context = buildContext();
-
-  console.log('📦 CONTEXT:', context);
-
-  const result = await calculateLivePrice(context);
-
-  if (!result) return;
-
-  console.log('💰 RESULT:', result);
-
-  // 👉 UI Update
-  if (typeof updatePriceUI === 'function') {
-    updatePriceUI(result);
-  }
-}
-
-function extractFeatures(answers) {
-  const features = [];
-
-  if (answers.seo === true) features.push('seo');
-  if (answers.content === true) features.push('content');
-
-  return features;
-}
-
-function extractOptions(answers) {
-  const options = [];
-
-  if (answers.cms === true) options.push('cms');
-  if (answers.performance === true) options.push('performance');
-
-  return options;
-}
-
-export function renderQuestions(q) {
-  console.log('🧩 renderQuestions INPUT:', q);
-  if (!q.key) {
-    console.warn('❌ Frage ohne Key', q);
-  }
-  if (!Array.isArray(q) || q.length === 0) {
-    console.warn('❌ Keine gültigen Fragen');
-    return;
-  }
-
-  questions = q;
-  currentIndex = 0;
-
-  renderWizardStep();
-}
-
-// =========================================================
-// RENDER STEP
+// RENDER WIZARD
 // =========================================================
 
-function renderWizardStep() {
-  const container = document.getElementById('analysisQuestions') || document.getElementById('wizardContainer');
+export function renderQuestions(questions = []) {
+  console.log('🧩 renderQuestions INPUT:', questions);
+
+  const container = document.getElementById('wizardContainer');
 
   if (!container) {
-    console.warn('❌ Container fehlt');
+    console.error('❌ wizardContainer fehlt');
     return;
   }
 
   container.innerHTML = '';
 
-  const q = questions[currentIndex];
-  if (!q) return;
-
-  const wrapper = document.createElement('div');
-  wrapper.className = 'wizard-step';
-
-  const title = document.createElement('div');
-  title.className = 'wizard-question';
-  title.textContent = q.question || 'Frage';
-
-  const inputWrapper = document.createElement('div');
-  inputWrapper.className = 'wizard-input';
-
-  const answers = getAnswers();
-  let input;
-
   // =====================================================
-  // INPUT TYPES
+  // FRAGEN
   // =====================================================
 
-  if (q.type === 'boolean') {
-    input = document.createElement('select');
+  questions.forEach((q) => {
+    const wrapper = document.createElement('div');
+    wrapper.style.marginBottom = '12px';
 
-    [
-      { label: 'Ja', value: 'true' },
-      { label: 'Nein', value: 'false' }
-    ].forEach((opt) => {
-      const o = document.createElement('option');
-      o.value = opt.value;
-      o.textContent = opt.label;
-      input.appendChild(o);
-    });
+    const label = document.createElement('div');
+    label.innerText = q.question;
+    label.style.fontWeight = 'bold';
 
-    if (answers[q.key] !== undefined) {
-      input.value = String(answers[q.key]);
+    wrapper.appendChild(label);
+
+    let input;
+
+    // BOOLEAN → SELECT
+    if (q.type === 'boolean') {
+      input = document.createElement('select');
+
+      input.innerHTML = `
+        <option value="">Bitte wählen</option>
+        <option value="yes">Ja</option>
+        <option value="no">Nein</option>
+      `;
+
+      input.addEventListener('change', (e) => {
+        setAnswer(q.key, e.target.value);
+        console.log('Antwort:', q.key, e.target.value);
+      });
     }
-  } else if (q.type === 'number') {
-    input = document.createElement('input');
-    input.type = 'number';
-    input.value = answers[q.key] || '';
-  } else {
-    input = document.createElement('input');
-    input.type = 'text';
-    input.value = answers[q.key] || '';
-  }
 
-  // =====================================================
-  // 🔥 STABILE LIVE-BERECHNUNG (DEBOUNCE)
-  // =====================================================
+    // NUMBER → INPUT
+    else if (q.type === 'number') {
+      input = document.createElement('input');
+      input.type = 'number';
+      input.placeholder = 'z.B. 5';
 
-  input.addEventListener('input', () => {
-    let value = input.value;
+      input.addEventListener('input', (e) => {
+        setAnswer(q.key, e.target.value);
+        console.log('Antwort:', q.key, e.target.value);
+      });
+    }
 
-    if (q.type === 'number') value = Number(value || 0);
-    if (q.type === 'boolean') value = value === 'true';
+    // DEFAULT → TEXT
+    else {
+      input = document.createElement('input');
+      input.type = 'text';
 
-    setAnswer(q.key, value);
+      input.addEventListener('input', (e) => {
+        setAnswer(q.key, e.target.value);
+      });
+    }
 
-    monitorLog(`Antwort: ${q.key} = ${value}`);
+    input.style.marginTop = '5px';
+    input.style.width = '100%';
 
-    // 👉 verhindert Dauer-Reload
-    clearTimeout(debounceTimer);
-
-    debounceTimer = setTimeout(async () => {
-      console.log('💰 Live-Preis berechnen (API)...');
-
-      try {
-        await updateLivePrice(); // 🔥 NEU
-        await generateOffer(false); // 🔥 bleibt für dein System
-      } catch (e) {
-        console.error('❌ Live Fehler', e);
-      }
-    }, 500);
+    wrapper.appendChild(input);
+    container.appendChild(wrapper);
   });
 
-  inputWrapper.appendChild(input);
-
   // =====================================================
-  // NAVIGATION
+  // BUTTON (🔥 DAS HAT DIR GEFEHLT)
   // =====================================================
 
-  const nav = document.createElement('div');
-  nav.className = 'wizard-nav';
+  const btn = document.createElement('button');
 
-  const prevBtn = document.createElement('button');
-  prevBtn.textContent = 'Zurück';
-  prevBtn.disabled = currentIndex === 0;
-  prevBtn.onclick = prevQuestion;
+  btn.innerText = 'Angebot berechnen';
+  btn.className = 'btn-primary';
+  btn.style.marginTop = '15px';
 
-  const nextBtn = document.createElement('button');
-  nextBtn.textContent = currentIndex === questions.length - 1 ? 'Fertig' : 'Weiter';
+  btn.addEventListener('click', async () => {
+    const answers = getAnswers();
 
-  nextBtn.onclick = nextQuestion;
+    console.log('🚀 WIZARD COMPLETE:', answers);
 
-  nav.appendChild(prevBtn);
-  nav.appendChild(nextBtn);
+    if (!window.generateOffer) {
+      console.error('❌ generateOffer nicht verfügbar');
+      return;
+    }
 
-  // =====================================================
-  // APPEND
-  // =====================================================
+    await window.generateOffer();
+  });
 
-  wrapper.appendChild(title);
-  wrapper.appendChild(inputWrapper);
-  wrapper.appendChild(nav);
+  container.appendChild(btn);
 
-  container.appendChild(wrapper);
-}
-
-// =========================================================
-// NAVIGATION
-// =========================================================
-
-export function nextQuestion() {
-  if (currentIndex < questions.length - 1) {
-    currentIndex++;
-    renderWizardStep();
-  } else {
-    finishWizard();
-  }
-}
-
-export function prevQuestion() {
-  if (currentIndex > 0) {
-    currentIndex--;
-    renderWizardStep();
-  }
-}
-
-// =========================================================
-// FINISH
-// =========================================================
-
-function finishWizard() {
-  const answers = getAnswers();
-  const analysis = getAnalysis();
-
-  console.log('✅ WIZARD DONE');
-  console.log('ANSWERS:', answers);
-  console.log('ANALYSIS:', analysis);
-
-  monitorLog('Wizard abgeschlossen');
-
-  const container = document.getElementById('analysisQuestions');
-
-  if (container) {
-    container.innerHTML = `
-      <div class="wizard-done">
-        <b>Fertig!</b><br>
-        Angebot wurde berechnet.
-      </div>
-    `;
-  }
-
-  // 👉 EINMAL final speichern + Pipeline updaten
-  generateOffer(true);
+  console.log('✅ Wizard vollständig gerendert');
 }

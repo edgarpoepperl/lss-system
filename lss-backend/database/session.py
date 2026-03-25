@@ -1,21 +1,7 @@
-from sqlalchemy.orm import sessionmaker
-from sqlalchemy import create_engine
-
-DATABASE_URL = "postgresql://edgarpoepperl@localhost/eposs360"
-
-engine = create_engine(DATABASE_URL)
-
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
-
+from database.connection import SessionLocal
 
 def get_db():
-
     db = SessionLocal()
-
     try:
         yield db
     finally:
