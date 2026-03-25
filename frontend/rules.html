@@ -1,0 +1,287 @@
+<!-- @format -->
+
+<!doctype html>
+<html lang="de">
+  <head>
+    <meta charset="UTF-8" />
+    <title>EPOSS360 – Regelverwaltung</title>
+    <link rel="stylesheet" href="/static/css/rules.css" />
+  </head>
+
+  <body>
+    <div class="container">
+      <header>
+        <h1>EPOSS360</h1>
+        <p class="subtitle">Regelverwaltung für Angebotslogik</p>
+      </header>
+
+      <div class="grid">
+        <!-- FORM -->
+        <div class="card">
+          <h2>Neue Regel</h2>
+
+          <form id="ruleForm">
+            <label>Projekt</label>
+            <input name="project" placeholder="z.B. website" />
+
+            <label>Branche</label>
+            <input name="industry" placeholder="z.B. handwerk" />
+
+            <!-- CONDITION BUILDER -->
+            <h3>Bedingung (optional)</h3>
+
+            <div class="condition-row">
+              <select id="field">
+                <option value="">Keine Bedingung</option>
+                <option value="pages">Seitenanzahl</option>
+                <option value="request_type">Anfragetyp</option>
+                <option value="features">Feature</option>
+              </select>
+
+              <select id="operator">
+                <option value=">">größer als</option>
+                <option value="==">gleich</option>
+                <option value="in">enthält</option>
+              </select>
+
+              <input id="value" placeholder="z.B. 3 oder seo" />
+            </div>
+
+            <!-- PREVIEW BUTTON -->
+            <button type="button" onclick="previewRule()">
+              Vorschau testen
+            </button>
+            <button type="button" onclick="previewOffer()">Live Angebot</button>
+
+            <label>Items</label>
+            <input
+              name="items"
+              placeholder="analysis,concept,design_per_page"
+            />
+
+            <label>Priorität</label>
+            <input name="priority" type="number" value="1" />
+
+            <button type="submit">Regel speichern</button>
+          </form>
+
+          <div id="message"></div>
+        </div>
+
+        <!-- LISTE -->
+        <div class="card">
+          <h2>Regeln</h2>
+          <div id="rulesList"></div>
+        </div>
+      </div>
+    </div>
+
+    <script>
+      // =========================================================
+      // CONDITION BUILDER
+      // =========================================================
+
+      function buildCondition() {
+        const field = document.getElementById("field").value;
+        const operator = document.getElementById("operator").value;
+        const value = document.getElementById("value").value;
+
+        if (!field || !value) return null;
+
+        if (field === "features" && operator === "in") {
+          return `'${value}' in features`;
+        }
+
+        if (operator === "==") {
+          return `${field} == '${value}'`;
+        }
+
+        if (operator === ">") {
+          return `${field} > ${value}`;
+        }
+
+        return null;
+      }
+
+      // =========================================================
+      // PREVIEW
+      // =========================================================
+
+      async function previewRule() {
+        const condition = buildCondition();
+        const messageEl = document.getElementById("message");
+
+        messageEl.innerHTML = "";
+
+        if (!condition) {
+          messageEl.innerHTML = `<div class="error">Keine Bedingung definiert</div>`;
+          return;
+        }
+
+        try {
+          const res = await fetch("/rules/preview", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              condition: condition,
+              pages: 5,
+              features: ["seo"],
+              request_type: "project",
+            }),
+          });
+
+          const data = await res.json();
+
+          if (data.result) {
+            messageEl.innerHTML = `
+              <div class="success">
+                ✔ Regel greift<br>
+                <small>${condition}</small>
+              </div>
+            `;
+          } else {
+            messageEl.innerHTML = `
+              <div class="error">
+                ✖ Regel greift NICHT<br>
+                <small>${condition}</small>
+              </div>
+            `;
+          }
+        } catch (err) {
+          messageEl.innerHTML = `<div class="error">Preview Fehler</div>`;
+        }
+      }
+
+      // =========================================================
+      // LOAD RULES
+      // =========================================================
+
+      async function loadRules() {
+        const res = await fetch("/rules");
+        const data = await res.json();
+
+        const list = document.getElementById("rulesList");
+        list.innerHTML = "";
+
+        data.forEach((rule) => {
+          const div = document.createElement("div");
+          div.className = "rule";
+
+          div.innerHTML = `
+            <div class="rule-content">
+                <div><b>Projekt:</b> ${rule.project || "-"}</div>
+                <div><b>Branche:</b> ${rule.industry || "-"}</div>
+                <div><b>Bedingung:</b> ${rule.condition || "–"}</div>
+                <div><b>Items:</b> ${rule.items}</div>
+            </div>
+            <button class="delete" onclick="deleteRule(${rule.id})">✕</button>
+        `;
+
+          list.appendChild(div);
+        });
+      }
+
+      // =========================================================
+      // DELETE
+      // =========================================================
+
+      async function deleteRule(id) {
+        if (!confirm("Regel löschen?")) return;
+
+        await fetch(`/rules/${id}`, { method: "DELETE" });
+        loadRules();
+      }
+
+      // =========================================================
+      // SUBMIT
+      // =========================================================
+
+      document.getElementById("ruleForm").onsubmit = async (e) => {
+        e.preventDefault();
+
+        const form = new FormData(e.target);
+        const items = form.get("items");
+
+        const messageEl = document.getElementById("message");
+        messageEl.innerHTML = "";
+
+        if (!items || items.trim() === "") {
+          messageEl.innerHTML = `<div class="error">Items erforderlich</div>`;
+          return;
+        }
+
+        const condition = buildCondition();
+
+        try {
+          const res = await fetch("/rules", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              project: form.get("project"),
+              industry: form.get("industry"),
+              condition: condition,
+              items: items,
+              priority: parseInt(form.get("priority")) || 1,
+            }),
+          });
+
+          const data = await res.json();
+
+          if (!res.ok) throw new Error(data.detail);
+
+          messageEl.innerHTML = `<div class="success">Gespeichert</div>`;
+
+          e.target.reset();
+          loadRules();
+        } catch (err) {
+          messageEl.innerHTML = `<div class="error">${err.message}</div>`;
+        }
+      };
+
+      // =========================================================
+      // INIT
+      // =========================================================
+
+      loadRules();
+
+      async function previewOffer() {
+        const messageEl = document.getElementById("message");
+        messageEl.innerHTML = "Lade Angebot...";
+
+        try {
+          const res = await fetch("/rules/preview-offer", {
+            method: "POST",
+            headers: {
+              "Content-Type": "application/json",
+            },
+            body: JSON.stringify({
+              project: "website",
+              pages: 5,
+              features: ["seo"],
+            }),
+          });
+
+          const data = await res.json();
+
+          let html = `<div class="preview-box">`;
+          html += `<h3>📦 Angebot Vorschau</h3>`;
+
+          html += `<p><b>Gesamt:</b> ${data.total} €</p>`;
+
+          html += `<h4>Positionen:</h4>`;
+          data.positions.forEach((p) => {
+            html += `<div>• ${p.title} – ${p.price} €</div>`;
+          });
+
+          html += `</div>`;
+
+          messageEl.innerHTML = html;
+        } catch (err) {
+          messageEl.innerHTML = `<div class="error">Preview Fehler</div>`;
+        }
+      }
+    </script>
+  </body>
+</html>
