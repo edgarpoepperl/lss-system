@@ -1,17 +1,18 @@
 # =========================================================
-# OFFER SERVICE (FINAL – STABIL & SAUBER)
+# OFFER SERVICE (FINAL – CATALOG DRIVEN)
 # =========================================================
 
 from engines.decision_engine import decide_items
+from engines.catalog_engine import load_catalog_items
 from engines.pricing_engine import calculate_price
 from engines.package_engine import build_packages
 from engines.offer_engine import build_offer
 from engines.explanation_engine import explain_items
 
 from services.context_builder import build_context
+from engines.upsell_engine import build_upsells
 
 from sqlalchemy import text
-
 
 # =========================================================
 # HAUPTFUNKTION
@@ -30,11 +31,8 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
 
         context = build_context(analysis, answers, db)
 
-        if not context:
-            raise ValueError("❌ Kein Context erzeugt")
-
         # --------------------------------------------------
-        # 2. DECISION ENGINE
+        # 2. DECISION ENGINE → ITEMS
         # --------------------------------------------------
 
         result = decide_items(context, db)
@@ -45,25 +43,13 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
             items = result
             decision_context = {}
 
-        if not items or not isinstance(items, list):
-            raise ValueError("❌ Keine gültigen Items entschieden")
-
         print("🧠 ITEMS:", items)
 
         # --------------------------------------------------
         # 3. PRICING
         # --------------------------------------------------
 
-        price_result = calculate_price(items, context, db)
-
-        # 🔥 wichtig: robust unpack
-        if isinstance(price_result, tuple):
-            total, breakdown = price_result
-        else:
-            raise ValueError("❌ Pricing liefert kein Tuple")
-
-        if total is None:
-            raise ValueError("❌ Pricing fehlgeschlagen")
+        total, breakdown = calculate_price(items, context, db)
 
         print("💰 FINAL PRICE:", total)
 
@@ -80,7 +66,15 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         explanations = explain_items(items, context)
 
         # --------------------------------------------------
-        # 6. OFFER ENGINE
+        # 🔥 6. UPSSELLS (JETZT ERST!)
+        # --------------------------------------------------
+
+        from engines.upsell_engine import build_upsells
+
+        upsells = build_upsells(context, items, breakdown)
+
+        # --------------------------------------------------
+        # 7. OFFER
         # --------------------------------------------------
 
         offer = build_offer(
@@ -89,27 +83,21 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
             breakdown=breakdown,
             total=total,
             packages=packages,
-            explanations=explanations
+            explanations=explanations,
+            upsells=upsells
         )
 
-        # 🔥 WICHTIG: Daten fürs Frontend sichern
+        # --------------------------------------------------
+        # FINAL RETURN
+        # --------------------------------------------------
+
         offer["price"] = total
         offer["total"] = total
-        offer["breakdown"] = breakdown
         offer["items"] = items
+        offer["breakdown"] = breakdown
         offer["packages"] = packages
         offer["explanations"] = explanations
-
-        # --------------------------------------------------
-        # 7. META
-        # --------------------------------------------------
-
-        offer["meta"] = {
-            "project": context.get("project"),
-            "industry": context.get("industry"),
-            "request_type": context.get("request_type"),
-            "decision_context": decision_context
-        }
+        offer["upsells"] = upsells
 
         print("✅ OFFER ERSTELLT")
         print("==============================\n")
@@ -126,6 +114,7 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
             "breakdown": [],
             "packages": [],
             "explanations": [],
+            "upsells": [],
             "text": "",
             "error": str(e)
         }
@@ -141,7 +130,6 @@ def generate_offer_with_pdf(lead, analysis, answers, db):
 
     offer = generate_offer(lead, analysis, answers, db)
 
-    # ❌ Wenn Fehler → kein PDF erzeugen
     if offer.get("error"):
         return offer
 

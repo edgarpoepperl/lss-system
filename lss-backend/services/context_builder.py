@@ -1,5 +1,5 @@
 # =========================================================
-# CONTEXT BUILDER (FINAL – ANSWER DRIVEN)
+# CONTEXT BUILDER (SMART PRICING READY)
 # =========================================================
 
 from engines.request_type_engine import detect_request_type
@@ -42,6 +42,49 @@ def get_answer(answers, key, default=None):
 
 
 # =========================================================
+# 🔥 FACTOR MAPPING
+# =========================================================
+
+def map_budget(value):
+    if not value:
+        return "medium"
+
+    value = value.lower()
+
+    if "klein" in value:
+        return "low"
+    if "richtig" in value or "hoch" in value:
+        return "high"
+
+    return "medium"
+
+
+def map_urgency(value):
+    if not value:
+        return "normal"
+
+    value = value.lower()
+
+    if "sofort" in value or "schnell" in value:
+        return "high"
+    if "egal" in value or "kein stress" in value:
+        return "low"
+
+    return "normal"
+
+
+def map_complexity(pages):
+    if pages <= 3:
+        return 0.9
+    elif pages <= 6:
+        return 1.0
+    elif pages <= 10:
+        return 1.15
+    else:
+        return 1.3
+
+
+# =========================================================
 # MAIN BUILDER
 # =========================================================
 
@@ -74,18 +117,22 @@ def build_context(analysis: dict, answers: dict, db=None):
     context["request_type"] = request_type
 
     # ==================================================
-    # 3. CORE ANSWERS (🔥 HIER PASSIERT DIE MAGIE)
+    # 3. CORE ANSWERS
     # ==================================================
 
-    # Frage 1 → bestehende Website
     has_website = get_answer(answers, 1, "Nein")
-
-    # Frage 2 → Seitenanzahl
-    pages = safe_int(get_answer(answers, 2, 1), 1)
-    pages = max(1, pages)
-
-    # Frage 3 → SEO
+    pages = safe_int(
+        get_answer(answers, 2) or 
+        get_answer(answers, 4) or 
+        1
+    )
     seo = safe_bool(get_answer(answers, 3, "Nein"))
+
+    # 🔥 NEU
+    budget = get_answer(answers, 4, "mittel")
+    timeline = get_answer(answers, 5, "normal")
+
+    pages = max(1, pages)
 
     context["pages"] = pages
     context["has_website"] = has_website
@@ -98,7 +145,7 @@ def build_context(analysis: dict, answers: dict, db=None):
     context["industry"] = industry
 
     # ==================================================
-    # 5. FEATURES (aus Analyse + Antworten)
+    # 5. FEATURES
     # ==================================================
 
     features = set(analysis.get("needs", []) or [])
@@ -109,24 +156,33 @@ def build_context(analysis: dict, answers: dict, db=None):
     context["features"] = list(features)
 
     # ==================================================
-    # 6. OPTIONS (später erweiterbar)
+    # 6. OPTIONS
     # ==================================================
 
-    options = []
-
-    context["options"] = options
+    context["options"] = []
 
     # ==================================================
-    # 7. REQUEST TYPE OVERRIDE (durch Antworten)
+    # 7. REQUEST TYPE OVERRIDE
     # ==================================================
 
-    if has_website == "Ja":
+    if has_website.lower() == "ja":
         context["request_type"] = "optimization"
     else:
         context["request_type"] = "project"
 
     # ==================================================
-    # 8. COMPANY PROFILE
+    # 🔥 8. SMART FACTORS (GAMECHANGER)
+    # ==================================================
+
+    context["factors"] = {
+        "complexity": map_complexity(pages),
+        "budget": map_budget(budget),
+        "urgency": map_urgency(timeline),
+        "has_existing": safe_bool(has_website)
+    }
+
+    # ==================================================
+    # 9. COMPANY PROFILE
     # ==================================================
 
     company_data = None
@@ -157,7 +213,7 @@ def build_context(analysis: dict, answers: dict, db=None):
         }
 
     # ==================================================
-    # DEBUG OUTPUT
+    # DEBUG
     # ==================================================
 
     print("📊 CONTEXT RESULT:")
@@ -166,6 +222,7 @@ def build_context(analysis: dict, answers: dict, db=None):
     print("→ Pages:", context["pages"])
     print("→ Industry:", context["industry"])
     print("→ Features:", context["features"])
+    print("→ Factors:", context["factors"])
     print("→ Answers:", answers)
 
     print("==============================\n")

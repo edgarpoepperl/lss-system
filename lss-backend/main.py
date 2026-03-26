@@ -30,9 +30,7 @@ from api.routes import (
     upload,
     rules
 )
-
-from api.routes.pricing import router as pricing_router
-
+from api.routes.catalog import router as catalog_router
 
 # =========================================================
 # LOGGING
@@ -96,6 +94,7 @@ app.include_router(debug.router)
 app.include_router(company.router)
 app.include_router(upload.router)
 app.include_router(rules.router)
+app.include_router(catalog_router)
 
 # Pricing API
 app.include_router(pricing_router)

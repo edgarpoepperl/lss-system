@@ -1,57 +1,99 @@
-from fastapi import APIRouter, HTTPException
-from fastapi.responses import FileResponse
-from pydantic import BaseModel
-from pathlib import Path
-import time
+# =========================================================
+# PDF ROUTE (EPOSS360 – FINAL)
+# =========================================================
 
-from services.pdf_service import generate_offer_pdf
+from fastapi import APIRouter, Depends, Body, HTTPException
+from fastapi.responses import FileResponse
+from sqlalchemy.orm import Session
+from pathlib import Path
+
+from database.session import get_db
+from database.models import Lead
+
 from services.offer_service import generate_offer
 
-router = APIRouter(prefix="/pdf", tags=["PDF"])
+router = APIRouter()
 
 
-# Request Schema
-class OfferRequest(BaseModel):
-    message: str
+# =========================================================
+# PDF GENERIEREN
+# =========================================================
 
+@router.post("/{lead_id}")
+def create_pdf(
+    lead_id: int,
+    data: dict = Body(...),
+    db: Session = Depends(get_db)
+):
 
-@router.post("/generate-offer")
-def generate_offer_pdf(request: OfferRequest):
+    print("\n📄 PDF GENERATION START")
 
-    try:
+    # --------------------------------------------------
+    # 1. LEAD LADEN
+    # --------------------------------------------------
 
-        # Angebot generieren
-        offer = generate_offer(request.message)
+    lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
-    except Exception as e:
+    if not lead:
+        raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
+    answers = data.get("answers", {})
+
+    # --------------------------------------------------
+    # 2. OFFER GENERIEREN
+    # --------------------------------------------------
+
+    from services.lead_analysis_v2 import analyze_lead_v2
+
+    analysis = analyze_lead_v2(lead)
+
+    offer = generate_offer(lead, analysis, answers, db)
+
+    if offer.get("error"):
         raise HTTPException(
             status_code=500,
-            detail=f"Offer generation failed: {str(e)}"
+            detail=f"Offer Fehler: {offer['error']}"
         )
 
-    # Ordner für PDFs
-    pdf_dir = Path("generated_pdfs")
+    # --------------------------------------------------
+    # 3. PDF PFAD
+    # --------------------------------------------------
+
+    pdf_dir = Path("static")
     pdf_dir.mkdir(exist_ok=True)
 
-    # Dateiname erzeugen
-    filename = pdf_dir / f"angebot_{int(time.time())}.pdf"
+    filename = pdf_dir / f"angebot_{lead.id}.pdf"
+
+    # --------------------------------------------------
+    # 4. PDF ERSTELLEN
+    # --------------------------------------------------
 
     try:
+        from services.pdf_service import generate_offer_pdf
 
-        # PDF erstellen
-        create_pdf(offer, str(filename))
-
-    except Exception as e:
-
-        raise HTTPException(
-            status_code=500,
-            detail=f"PDF generation failed: {str(e)}"
+        generate_offer_pdf(
+            offer=offer,
+            company=offer.get("meta", {}),
+            meta={
+                "customer_name": lead.name,
+                "title": "Individuelles Angebot"
+            },
+            filename=str(filename)
         )
 
-    # Datei zurückgeben
-    return FileResponse(
-        path=str(filename),
-        media_type="application/pdf",
-        filename=filename.name
-    )
+    except Exception as e:
+        raise HTTPException(
+            status_code=500,
+            detail=f"PDF Fehler: {str(e)}"
+        )
+
+    print("✅ PDF ERSTELLT:", filename)
+
+    # --------------------------------------------------
+    # 5. FILE RESPONSE
+    # --------------------------------------------------
+
+    return {
+        "success": True,
+        "pdf": str(filename)
+    }

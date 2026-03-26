@@ -14,6 +14,7 @@ from services.context_builder import build_context
 from engines.decision_engine import decide_items
 from engines.pricing_engine import calculate_price
 from engines.explanation_engine import explain_items
+from engines.catalog_engine import load_catalog_items
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
@@ -79,8 +80,11 @@ def preview_offer(
     # 6. PRICING
     # --------------------------------------------------
 
-    total, breakdown = calculate_price(items, context, db)
+    item_keys, _ = decide_items(context, db)
 
+    catalog_items = load_catalog_items(item_keys, db)
+
+    total, breakdown = calculate_price(catalog_items, context, db)
     # --------------------------------------------------
     # 7. EXPLANATION
     # --------------------------------------------------

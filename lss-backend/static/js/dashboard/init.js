@@ -25,14 +25,11 @@ document.addEventListener('DOMContentLoaded', () => {
 
 async function loadLeads() {
   try {
-    console.log("📡 LOAD LEADS");
-
     const res = await fetch('/leads');
     const leads = await res.json();
 
     window._leads = leads;
     renderLeads(leads);
-
   } catch (err) {
     console.error('❌ LOAD ERROR:', err);
   }
@@ -70,21 +67,64 @@ function renderLeads(leads) {
 // =========================================================
 
 document.addEventListener('click', async (e) => {
+  // =====================================================
+  // SAVE CATALOG ITEM (🔥 FIXED)
+  // =====================================================
+
+  const saveBtn = e.target.closest('.save-item');
+  if (saveBtn) {
+    const id = saveBtn.dataset.id;
+    const inputs = document.querySelectorAll(`[data-id="${id}"][data-field]`);
+
+    const formData = new FormData();
+    formData.append('id', id);
+
+    inputs.forEach((input) => {
+      const field = input.dataset.field;
+      if (!field) return;
+
+      formData.append(field, input.value);
+    });
+
+    console.log('💾 FORM DATA:', [...formData.entries()]);
+
+    try {
+      const res = await fetch('/admin/catalog/update-item', {
+        method: 'POST',
+        body: formData
+      });
+
+      if (!res.ok) throw new Error('Server Fehler');
+
+      saveBtn.innerText = '✅';
+
+      setTimeout(() => {
+        saveBtn.innerText = '💾';
+      }, 1000);
+    } catch (err) {
+      console.error('❌ SAVE ERROR:', err);
+      alert('Speichern fehlgeschlagen');
+    }
+
+    return;
+  }
+
+  // =====================================================
+  // LEAD CLICK
+  // =====================================================
 
   const row = e.target.closest('.lead-row');
 
-  // -------------------------------
-  // LEAD CLICK
-  // -------------------------------
   if (row && row.dataset.id) {
-    const lead = window._leads.find(l => String(l.id) === row.dataset.id);
+    const lead = window._leads.find((l) => String(l.id) === row.dataset.id);
     if (lead) openModal(lead);
     return;
   }
 
-  // -------------------------------
+  // =====================================================
   // LOAD QUESTIONS
-  // -------------------------------
+  // =====================================================
+
   if (e.target.id === 'prepareOfferBtn') {
     const lead = window._activeLead;
     if (!lead) return;
@@ -95,7 +135,6 @@ document.addEventListener('click', async (e) => {
 
       window._questions = questions;
       renderQuestions(questions);
-
     } catch (err) {
       console.error('❌ QUESTION ERROR:', err);
     }
@@ -103,9 +142,10 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  // -------------------------------
+  // =====================================================
   // CREATE OFFER
-  // -------------------------------
+  // =====================================================
+
   if (e.target.id === 'createOfferBtn') {
     const lead = window._activeLead;
     if (!lead) return;
@@ -121,7 +161,6 @@ document.addEventListener('click', async (e) => {
 
       const data = await res.json();
       renderFinalOffer(data);
-
     } catch (err) {
       console.error('❌ OFFER ERROR:', err);
     }
@@ -129,23 +168,23 @@ document.addEventListener('click', async (e) => {
     return;
   }
 
-  // -------------------------------
-  // PDF ERSTELLEN (🔥 FIXED)
-  // -------------------------------
-  if (e.target.id === 'createPdfBtn') {
+  // =====================================================
+  // CREATE PDF
+  // =====================================================
 
+  if (e.target.id === 'createPdfBtn') {
     const lead = window._activeLead;
     if (!lead) return;
 
     const answers = collectAnswers();
 
     try {
-      const res = await fetch(`/offers/pdf/${lead.id}`, {
+      const res = await fetch(`/pdf/${lead.id}`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ answers })
       });
-
+      console.log('PDF CALL:', `/pdf/${lead.id}`);
       const data = await res.json();
 
       document.getElementById('offerResult').innerHTML = `
@@ -154,43 +193,46 @@ document.addEventListener('click', async (e) => {
           <a href="/${data.pdf}" target="_blank">📄 Öffnen</a>
         </div>
       `;
-
     } catch (err) {
       console.error('❌ PDF ERROR:', err);
     }
 
     return;
   }
-
 });
 
 // =========================================================
 // LIVE PREVIEW
 // =========================================================
 
-document.addEventListener('input', async (e) => {
+let previewTimeout;
+
+document.addEventListener('input', (e) => {
   if (!e.target.classList.contains('question-input')) return;
 
-  const lead = window._activeLead;
-  if (!lead) return;
+  clearTimeout(previewTimeout);
 
-  const answers = collectAnswers();
+  previewTimeout = setTimeout(async () => {
+    const lead = window._activeLead;
+    if (!lead) return;
 
-  try {
-    const res = await fetch(`/pricing/preview/${lead.id}`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ answers })
-    });
+    const answers = collectAnswers();
 
-    if (!res.ok) return;
+    try {
+      const res = await fetch(`/pricing/preview/${lead.id}`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ answers })
+      });
 
-    const data = await res.json();
-    updatePreview(data);
+      if (!res.ok) return;
 
-  } catch (err) {
-    console.warn('⚠️ PREVIEW FAIL:', err);
-  }
+      const data = await res.json();
+      updatePreview(data);
+    } catch (err) {
+      console.warn('⚠️ PREVIEW FAIL:', err);
+    }
+  }, 500); // wartet 0.5s nach letzter Eingabe
 });
 
 // =========================================================
@@ -201,7 +243,7 @@ function collectAnswers() {
   const inputs = document.querySelectorAll('.question-input');
   const answers = {};
 
-  inputs.forEach(input => {
+  inputs.forEach((input) => {
     const key = input.dataset.key;
     const value = input.value.trim();
     if (value) answers[key] = value;
@@ -218,41 +260,27 @@ function updatePreview(data) {
   const el = document.getElementById('offerPreview');
   if (!el) return;
 
-  const price = data.price || 0;
   const breakdown = data.breakdown || [];
-  const explanations = data.explanations || [];
 
   el.innerHTML = `
     <div style="padding:20px; background:#fff; border-radius:8px;">
 
       <h3>Ihr individuelles Angebot</h3>
 
-      <div style="font-size:22px; font-weight:bold; color:#2a7f62;">
-        Gesamtpreis: ${price} €
-      </div>
-
-      <div style="font-size:13px; color:#666; margin-top:8px;">
-        Automatisch berechnet – jederzeit anpassbar.
-      </div>
-
-      <hr>
-
-      ${breakdown.map(b => `
+      ${breakdown
+        .map(
+          (b) => `
         <div style="display:flex; justify-content:space-between;">
           <span>${formatItem(b.name)}</span>
-          <span>${b.price} €</span>
+          <span>${b.unit_price} € × ${b.quantity} = ${b.price} €</span>
         </div>
-      `).join("")}
+      `
+        )
+        .join('')}
 
       <hr>
 
-      ${explanations.map(e => `
-        <div style="margin-bottom:10px;">
-          <b>${formatItem(e.name)}</b><br>
-          ${e.explanation}<br>
-          <i>${e.benefit}</i>
-        </div>
-      `).join("")}
+      <b>Gesamt: ${data.price || 0} €</b>
 
     </div>
   `;
@@ -268,8 +296,8 @@ function renderFinalOffer(data) {
   el.innerHTML = `
     <div style="padding:12px; background:#e6ffe6;">
       <b>Angebot erstellt</b><br>
-      Gesamtpreis: ${data.price ?? 0} €<br><br>
-      ${data.offer?.text || ''}
+      Gesamtpreis: ${data.total ?? data.price ?? 0} €<br><br>
+      ${data.text || ''}
     </div>
   `;
 }
@@ -308,7 +336,7 @@ function renderQuestions(questions) {
 
   container.innerHTML = '<h4>Details benötigt:</h4>';
 
-  questions.forEach(q => {
+  questions.forEach((q) => {
     const div = document.createElement('div');
 
     div.innerHTML = `
@@ -330,7 +358,7 @@ function renderQuestions(questions) {
 // =========================================================
 
 function formatItem(key) {
-  return key.replace(/_/g, ' ');
+  return key ? key.replace(/_/g, ' ') : '';
 }
 
 function truncate(text, max = 80) {

@@ -1,84 +1,150 @@
 # =========================================================
-# OFFER ENGINE (VERKAUFSPSYCHOLOGIE)
+# OFFER ENGINE (FINAL – FIXED SYNTAX)
 # =========================================================
 
-def build_offer(lead, context, breakdown, total, packages, explanations):
+def build_offer(
+    lead,
+    context,
+    breakdown,
+    total,
+    packages,
+    explanations,
+    upsells=None
+):
 
-    print("\n🧾 OFFER ENGINE START")
+    print("\n🧠 OFFER ENGINE START")
 
-    name = lead.name or "Kunde"
+    upsells = upsells or []
+    explanations = explanations or []
+    packages = packages or []
 
-    # ==================================================
-    # 1. HOOK (Problem → Lösung)
-    # ==================================================
+    message = (lead.message or "").strip()
 
-    intro = f"""
-Sehr geehrte Damen und Herren,
+    # --------------------------------------------------
+    # PROBLEM
+    # --------------------------------------------------
 
-vielen Dank für Ihre Anfrage.
+    problem_block = f"""
+Sie möchten aktuell: "{message}".
 
-Sie möchten Ihre Website verbessern und gezielt mehr Sichtbarkeit sowie Kundenanfragen generieren.
-Genau darauf ist dieses Angebot ausgerichtet.
+Es geht dabei nicht nur um Umsetzung,
+sondern um Sichtbarkeit, Vertrauen und neue Anfragen.
 """
 
-    # ==================================================
-    # 2. LEISTUNGEN + NUTZEN
-    # ==================================================
+    # --------------------------------------------------
+    # LÖSUNG
+    # --------------------------------------------------
 
-    services_text = "\n\nLeistungsübersicht:\n"
+    solution_block = """
+Dafür wurde dieses Angebot strukturiert aufgebaut.
+
+Sie erhalten ein System aus abgestimmten Maßnahmen,
+das gezielt Ergebnisse erzeugt.
+"""
+
+    # --------------------------------------------------
+    # NUTZEN
+    # --------------------------------------------------
+
+    benefit_lines = []
 
     for e in explanations:
-        services_text += f"""
-• {e['name'].replace("_", " ").title()}
-  {e['explanation']}
-  → {e['benefit']}
+        benefit = e.get("benefit")
+        if benefit:
+            benefit_lines.append(f"- {benefit}")
+
+    benefits_block = "\n".join(benefit_lines) or "- Klare Struktur\n- Saubere Umsetzung\n- Messbare Ergebnisse"
+
+    # --------------------------------------------------
+    # PREIS
+    # --------------------------------------------------
+
+    price_block = f"""
+Investition:
+
+👉 {round(total, 2)} €
+
+Sie investieren nicht in einzelne Positionen,
+sondern in ein funktionierendes Gesamtsystem.
 """
 
-    # ==================================================
-    # 3. PREISAUFBAU
-    # ==================================================
+    # --------------------------------------------------
+    # PAKETE
+    # --------------------------------------------------
 
-    pricing_text = "\n\nPreisübersicht:\n"
-
-    for b in breakdown:
-        pricing_text += f"• {b['name']}: {b['price']} €\n"
-
-    pricing_text += f"\nGesamtpreis: {total} €\n"
-
-    # ==================================================
-    # 4. PAKETE (UPSELL)
-    # ==================================================
-
-    package_text = "\n\nEmpfohlene Pakete:\n"
+    package_lines = []
 
     for p in packages:
-        mark = " (Empfohlen)" if p.get("recommended") else ""
-        package_text += f"• {p['name']}{mark}: {p['price']} €\n  {p['description']}\n"
+        label = " ⭐ EMPFOHLEN" if p.get("recommended") else ""
 
-    # ==================================================
-    # 5. ABSCHLUSS (CTA)
-    # ==================================================
+        package_lines.append(f"""
+{p.get("name")}{label}
+→ {p.get("description")}
+→ {p.get("price")} €
+""")
 
-    closing = """
-Gerne besprechen wir die nächsten Schritte persönlich und passen das Angebot bei Bedarf individuell an.
+    packages_block = "\n".join(package_lines)
 
-Wenn Sie möchten, können wir direkt starten.
+    # --------------------------------------------------
+    # UPSELLS
+    # --------------------------------------------------
 
-Mit freundlichen Grüßen  
-Ihr Team
+    upsell_block = ""
+
+    if upsells:
+        upsell_lines = []
+
+        for u in upsells:
+            upsell_lines.append(f"""
+{u.get("title")}
+→ {u.get("reason")}
+→ {u.get("benefit")}
+""")
+
+        upsell_block = f"""
+Zusätzlich sinnvoll für Sie:
+
+{"".join(upsell_lines)}
 """
 
-    # ==================================================
-    # FINAL TEXT
-    # ==================================================
+    # --------------------------------------------------
+    # DRUCK
+    # --------------------------------------------------
 
-    full_text = intro + services_text + pricing_text + package_text + closing
+    urgency_block = """
+Je früher Sie starten, desto schneller entstehen Ergebnisse.
 
-    print("✅ OFFER TEXT ERSTELLT")
+Viele Projekte scheitern nicht an der Idee,
+sondern daran, dass sie nicht umgesetzt werden.
+"""
+
+    # --------------------------------------------------
+    # FINAL
+    # --------------------------------------------------
+
+    final_text = f"""
+{problem_block}
+
+{solution_block}
+
+Das bedeutet für Sie:
+
+{benefits_block}
+
+{price_block}
+
+Ihre Optionen:
+
+{packages_block}
+
+{upsell_block}
+
+{urgency_block}
+"""
 
     return {
-        "text": full_text,
+        "text": final_text,
         "price": total,
-        "breakdown": breakdown,
-        "packages": packages
+        "packages": packages,
+        "upsells": upsells
     }

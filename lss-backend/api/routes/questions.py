@@ -1,5 +1,5 @@
 # =========================================================
-# QUESTIONS ROUTES (FINAL CLEAN VERSION)
+# QUESTIONS ROUTES (SMART + CONTEXT DRIVEN)
 # =========================================================
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -9,7 +9,9 @@ from sqlalchemy import text
 from database.session import get_db
 from database.models import Lead
 
-from services.lead_analysis_v2 import analyze_lead
+from services.lead_analysis_v2 import analyze_lead_v2
+from services.context_builder import build_context
+from services.question_engine import load_project_questions
 
 router = APIRouter(prefix="/questions", tags=["questions"])
 
@@ -22,7 +24,7 @@ router = APIRouter(prefix="/questions", tags=["questions"])
 def get_questions(lead_id: int, db: Session = Depends(get_db)):
 
     print("\n==============================")
-    print("❓ LOAD QUESTIONS")
+    print("❓ LOAD QUESTIONS (SMART)")
     print("==============================")
 
     # --------------------------------------------------
@@ -35,49 +37,58 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
     # --------------------------------------------------
-    # 2. ANALYSE → PROJECT
+    # 2. ANALYSE
     # --------------------------------------------------
 
     try:
-        analysis = analyze_lead(lead)
-        project = analysis.get("project", "general")
+        analysis = analyze_lead_v2(lead.message)
+
     except Exception as e:
         print("❌ Analyse Fehler:", e)
-        project = "general"
+        analysis = {
+            "project": "general",
+            "industry": "default",
+            "needs": []
+        }
+
+    project = analysis.get("project", "general")
+    industry = analysis.get("industry", "default")
 
     print(f"📌 Projekt: {project}")
 
     # --------------------------------------------------
-    # 3. FRAGEN LADEN (MIT FALLBACK)
+    # 3. BESTEHENDE ANTWORTEN LADEN
     # --------------------------------------------------
 
     rows = db.execute(text("""
-        SELECT
-            id,
-            question,
-            type,
-            options
-        FROM project_questions
-        WHERE project_key = :project
-           OR project_key = 'general'
-           OR project_key = 'website'
-        ORDER BY position
-    """), {"project": project}).fetchall()
+        SELECT question_key, answer
+        FROM lead_answers
+        WHERE lead_id = :lead_id
+    """), {"lead_id": lead_id}).fetchall()
 
-    # --------------------------------------------------
-    # 4. FORMAT FÜR FRONTEND
-    # --------------------------------------------------
-
-    questions = []
+    answers = {}
 
     for r in rows:
-        questions.append({
-            "id": r.id,
-            "key": str(r.id),  # 🔥 STRING → wichtig für JS
-            "question": r.question,
-            "type": r.type or "text",
-            "options": r.options or []
-        })
+        answers[str(r.question_key)] = r.answer
+
+    print("📥 ANSWERS:", answers)
+
+    # --------------------------------------------------
+    # 4. CONTEXT BAUEN (🔥 KEY STEP)
+    # --------------------------------------------------
+
+    context = build_context(analysis, answers, db)
+
+    # --------------------------------------------------
+    # 5. QUESTIONS ENGINE (SMART + FILTER)
+    # --------------------------------------------------
+
+    questions = load_project_questions(
+        project=project,
+        industry=industry,
+        db=db,
+        context=context
+    )
 
     print(f"✅ {len(questions)} Fragen geladen")
 
@@ -94,7 +105,7 @@ def save_answer(lead_id: int, data: dict, db: Session = Depends(get_db)):
     print("\n💾 SAVE ANSWER")
     print("Lead:", lead_id)
     print("Data:", data)
-    print("DEBUG SAVE:", data)
+
     if "question_key" not in data or "answer" not in data:
         raise HTTPException(status_code=400, detail="Ungültige Daten")
 
@@ -133,7 +144,7 @@ def get_answers(lead_id: int, db: Session = Depends(get_db)):
     answers = {}
 
     for r in rows:
-        answers[str(r.question_key)] = r.answer  # 🔥 STRING → JS kompatibel
+        answers[str(r.question_key)] = r.answer
 
     print("📥 ANSWERS LOADED:", answers)
 
