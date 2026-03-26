@@ -1,14 +1,16 @@
 # =========================================================
-# OFFER SERVICE (FINAL – CLEAN & STABLE)
+# OFFER SERVICE (FINAL – STABIL & SAUBER)
 # =========================================================
 
 from engines.decision_engine import decide_items
 from engines.pricing_engine import calculate_price
 from engines.package_engine import build_packages
 from engines.offer_engine import build_offer
+from engines.explanation_engine import explain_items
 
 from services.context_builder import build_context
-from services.rules_loader import load_rules
+
+from sqlalchemy import text
 
 
 # =========================================================
@@ -16,127 +18,134 @@ from services.rules_loader import load_rules
 # =========================================================
 
 def generate_offer(lead, analysis: dict, answers: dict, db):
-    """
-    Zentrale Orchestrierung:
-    Lead → Context → Decision → Pricing → Packages → Offer
-    """
 
     print("\n==============================")
     print("🚀 GENERATE OFFER START")
     print("==============================")
 
-    # --------------------------------------------------
-    # 1. CONTEXT
-    # --------------------------------------------------
+    try:
+        # --------------------------------------------------
+        # 1. CONTEXT
+        # --------------------------------------------------
 
-    context = build_context(analysis, answers, db)
+        context = build_context(analysis, answers, db)
 
-    if not context:
-        raise ValueError("❌ Kein Context erzeugt")
+        if not context:
+            raise ValueError("❌ Kein Context erzeugt")
 
-    # --------------------------------------------------
-    # 3. DECISION ENGINE
-    # --------------------------------------------------
+        # --------------------------------------------------
+        # 2. DECISION ENGINE
+        # --------------------------------------------------
 
-    items, decision_context = decide_items(context, db)
+        result = decide_items(context, db)
 
-    if not items:
-        raise ValueError("❌ Keine Items entschieden")
+        if isinstance(result, tuple):
+            items, decision_context = result
+        else:
+            items = result
+            decision_context = {}
 
-    print("🧠 ITEMS:", items)
+        if not items or not isinstance(items, list):
+            raise ValueError("❌ Keine gültigen Items entschieden")
 
-    # --------------------------------------------------
-    # 4. PRICING (🔥 DB)
-    # --------------------------------------------------
+        print("🧠 ITEMS:", items)
 
-    total, breakdown = calculate_price(context, items, db)
+        # --------------------------------------------------
+        # 3. PRICING
+        # --------------------------------------------------
 
-    if total is None:
-        raise ValueError("❌ Pricing fehlgeschlagen")
+        price_result = calculate_price(items, context, db)
 
-    # --------------------------------------------------
-    # 5. PACKAGES
-    # --------------------------------------------------
+        # 🔥 wichtig: robust unpack
+        if isinstance(price_result, tuple):
+            total, breakdown = price_result
+        else:
+            raise ValueError("❌ Pricing liefert kein Tuple")
 
-    packages = build_packages(breakdown, total, context)
+        if total is None:
+            raise ValueError("❌ Pricing fehlgeschlagen")
 
-    # --------------------------------------------------
-    # 6. OFFER ENGINE
-    # --------------------------------------------------
+        print("💰 FINAL PRICE:", total)
 
-    offer = build_offer(
-        lead=lead,
-        context=context,
-        breakdown=breakdown,
-        total=total,
-        packages=packages
-    )
+        # --------------------------------------------------
+        # 4. PACKAGES
+        # --------------------------------------------------
 
-    # --------------------------------------------------
-    # 7. METADATEN
-    # --------------------------------------------------
+        packages = build_packages(breakdown, total, context)
 
-    offer["meta"] = {
-        "project": context.get("project"),
-        "industry": context.get("industry"),
-        "request_type": context.get("request_type"),
-        "decision_context": decision_context
-    }
+        # --------------------------------------------------
+        # 5. EXPLANATIONS
+        # --------------------------------------------------
 
-    print("✅ OFFER ERSTELLT")
-    print("==============================\n")
+        explanations = explain_items(items, context)
 
-    return offer
+        # --------------------------------------------------
+        # 6. OFFER ENGINE
+        # --------------------------------------------------
 
+        offer = build_offer(
+            lead=lead,
+            context=context,
+            breakdown=breakdown,
+            total=total,
+            packages=packages,
+            explanations=explanations
+        )
 
-# =========================================================
-# DEBUG VERSION
-# =========================================================
+        # 🔥 WICHTIG: Daten fürs Frontend sichern
+        offer["price"] = total
+        offer["total"] = total
+        offer["breakdown"] = breakdown
+        offer["items"] = items
+        offer["packages"] = packages
+        offer["explanations"] = explanations
 
-def generate_offer_debug(lead, analysis: dict, answers: dict, db):
+        # --------------------------------------------------
+        # 7. META
+        # --------------------------------------------------
 
-    print("\n🐞 DEBUG MODE")
+        offer["meta"] = {
+            "project": context.get("project"),
+            "industry": context.get("industry"),
+            "request_type": context.get("request_type"),
+            "decision_context": decision_context
+        }
 
-    context = build_context(analysis, answers, db)
+        print("✅ OFFER ERSTELLT")
+        print("==============================\n")
 
-    rules = load_rules("data/rules.json")
+        return offer
 
-    items, decision_context = decide_items(context, rules)
-    total, breakdown = calculate_price(context, items, db)
-    packages = build_packages(breakdown, total, context)
+    except Exception as e:
+        print("❌ GENERATE ERROR:", e)
 
-    offer = build_offer(
-        lead=lead,
-        context=context,
-        breakdown=breakdown,
-        total=total,
-        packages=packages
-    )
-
-    return {
-        "context": context,
-        "items": items,
-        "decision_context": decision_context,
-        "pricing": {
-            "total": total,
-            "breakdown": breakdown
-        },
-        "packages": packages,
-        "offer": offer
-    }
+        return {
+            "price": 0,
+            "total": 0,
+            "items": [],
+            "breakdown": [],
+            "packages": [],
+            "explanations": [],
+            "text": "",
+            "error": str(e)
+        }
 
 
 # =========================================================
 # PDF GENERATION
 # =========================================================
 
-def generate_offer_with_pdf(lead, analysis: dict, answers: dict, db):
+def generate_offer_with_pdf(lead, analysis, answers, db):
 
     from services.pdf_service import generate_offer_pdf
 
     offer = generate_offer(lead, analysis, answers, db)
 
-    filename = f"angebot_{lead.id}.pdf"
+    # ❌ Wenn Fehler → kein PDF erzeugen
+    if offer.get("error"):
+        return offer
+
+    filename = f"static/angebot_{lead.id}.pdf"
 
     generate_offer_pdf(
         offer=offer,
@@ -145,10 +154,35 @@ def generate_offer_with_pdf(lead, analysis: dict, answers: dict, db):
             "customer_name": lead.name,
             "title": "Individuelles Angebot"
         },
-        filename=f"static/{filename}"
+        filename=filename
     )
 
     return {
-        "offer": offer,
-        "pdf": filename
+        "price": offer.get("price", 0),
+        "pdf": filename,
+        "text": offer.get("text", ""),
+        "items": offer.get("items", []),
+        "breakdown": offer.get("breakdown", []),
+        "packages": offer.get("packages", []),
+        "explanations": offer.get("explanations", [])
     }
+
+
+# =========================================================
+# ANSWERS HELPER
+# =========================================================
+
+def get_answers_for_lead(lead_id, db):
+
+    rows = db.execute(text("""
+        SELECT question_key, answer
+        FROM lead_answers
+        WHERE lead_id = :lead_id
+    """), {"lead_id": lead_id}).fetchall()
+
+    answers = {}
+
+    for r in rows:
+        answers[str(r.question_key)] = r.answer
+
+    return answers

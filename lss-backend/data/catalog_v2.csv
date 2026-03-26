@@ -1,6 +1,33 @@
 key,name,category,description,base_price,unit
+
+# =========================================================
+# BASIS
+# =========================================================
 project_base,Projektbasis,website,Grundlage des Projekts,500,projekt
 analysis,Analyse,website,Analyse des Ist-Zustands,300,projekt
-concept,Konzept,website,Struktur und Planung,400,projekt
+concept,Konzept,website,Struktur und Planung der Website,400,projekt
+
+# =========================================================
+# SEITENBASIERTE LEISTUNGEN
+# =========================================================
 design_per_page,Design pro Seite,website,Gestaltung pro Seite,150,seite
-dev_per_page,Umsetzung pro Seite,website,Technische Umsetzung,200,seite
+dev_per_page,Umsetzung pro Seite,website,Technische Umsetzung pro Seite,200,seite
+
+# =========================================================
+# SEO
+# =========================================================
+seo_per_page,SEO pro Seite,website,OnPage SEO Optimierung pro Seite,120,seite
+seo_setup,SEO Setup,website,Technisches SEO Setup (Meta, Struktur, Indexierung),250,projekt
+
+# =========================================================
+# CONTENT
+# =========================================================
+content_per_page,Content pro Seite,website,Texterstellung pro Seite,180,seite
+content_strategy,Content Strategie,website,Strategie und Keywordplanung,350,projekt
+
+# =========================================================
+# OPTIONALE MODULE
+# =========================================================
+tracking_setup,Tracking Setup,website,Google Analytics und Tracking Einrichtung,150,projekt
+conversion_optimization,Conversion Optimierung,website,Optimierung der Conversionrate,300,projekt
+performance_boost,Performance Boost,website,Ladezeitoptimierung und Performance,200,projekt

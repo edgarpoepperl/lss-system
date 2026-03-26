@@ -3,56 +3,48 @@
 # =========================================================
 
 from database.models import CatalogItem
-
+from sqlalchemy import text
 
 # =========================================================
 # MAIN
 # =========================================================
 
-def calculate_price(context: dict, item_keys: list, db):
+def calculate_price(items, context, db):
 
     print("\n💰 PRICING ENGINE START")
 
-    breakdown = []
     total = 0
+    breakdown = []
 
-    for key in item_keys:
+    pages = context.get("pages", 1)
 
-        # --------------------------------------------------
-        # ITEM AUS DB HOLEN
-        # --------------------------------------------------
+    for item in items:
 
-        item = db.query(CatalogItem).filter(CatalogItem.key == key).first()
+        row = db.execute(text("""
+            SELECT name, base_price, unit
+            FROM catalog_items
+            WHERE key = :key
+        """), {"key": item}).fetchone()
 
-        if not item:
-            print(f"⚠️ ITEM NICHT GEFUNDEN: {key}")
+        if not row:
+            print(f"⚠️ ITEM NICHT GEFUNDEN: {item}")
             continue
 
-        base_price = item.base_price or 0
-        unit = item.unit or "projekt"
+        price = row.base_price
 
-        # --------------------------------------------------
-        # MENGE BESTIMMEN
-        # --------------------------------------------------
+        # 👉 Seitenlogik
+        if row.unit == "seite":
+            price *= pages
 
-        if unit == "seite":
-            qty = context.get("pages", 1)
-        else:
-            qty = 1
-
-        price = base_price * qty
         total += price
 
         breakdown.append({
-            "key": key,
-            "name": item.name,
-            "description": item.description,
-            "unit": unit,
-            "quantity": qty,
+            "key": item,
+            "name": row.name,
             "price": price
         })
 
-        print(f"→ {item.name}: {price} €")
+        print(f"→ {item}: {price} €")
 
     print("💰 TOTAL:", total)
 

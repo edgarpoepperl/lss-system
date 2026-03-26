@@ -1,5 +1,5 @@
 # =========================================================
-# LEAD ANALYSIS V2 (CLEAN + ERWEITERBAR)
+# LEAD ANALYSIS V2 (SYSTEM READY)
 # =========================================================
 
 
@@ -13,25 +13,73 @@ def normalize_text(text: str) -> str:
     return text.lower().strip()
 
 
-# =========================================================
-# KEYWORD MATCHING
-# =========================================================
-
 def contains_any(text: str, keywords: list) -> bool:
     return any(k in text for k in keywords)
 
 
 # =========================================================
-# PROJECT DETECTION
+# NEEDS DETECTION (DETAILS)
 # =========================================================
 
-def detect_project(text: str) -> str:
+def detect_needs(text: str) -> list:
+
+    needs = []
+
+    if contains_any(text, ["seo", "google", "ranking", "sichtbarkeit"]):
+        needs.append("seo")
+
+    if contains_any(text, ["text", "content", "blog"]):
+        needs.append("content")
+
+    if contains_any(text, ["design", "layout", "ui"]):
+        needs.append("design")
+
+    if contains_any(text, ["shop", "onlineshop", "ecommerce"]):
+        needs.append("shop")
+
+    return needs
+
+
+# =========================================================
+# PROJECT DETECTION (ÜBERGEORDNET!)
+# =========================================================
+
+def detect_project(text: str, needs: list) -> str:
+
+    # --------------------------------------------------
+    # 1. DIREKTE ERKENNUNG
+    # --------------------------------------------------
 
     if contains_any(text, ["website", "webseite", "homepage"]):
         return "website"
 
     if contains_any(text, ["shop", "onlineshop", "ecommerce"]):
         return "ecommerce"
+
+    if contains_any(text, ["motorrad", "bike", "werkstatt"]):
+        return "motorcycle"
+
+
+    # --------------------------------------------------
+    # 2. INDIREKTE ERKENNUNG (🔥 WICHTIG!)
+    # --------------------------------------------------
+
+    # SEO gehört zu Website
+    if "seo" in needs:
+        return "website"
+
+    # Content gehört zu Website
+    if "content" in needs:
+        return "website"
+
+    # Design gehört zu Website
+    if "design" in needs:
+        return "website"
+
+
+    # --------------------------------------------------
+    # 3. FALLBACK
+    # --------------------------------------------------
 
     return "general"
 
@@ -48,28 +96,14 @@ def detect_industry(text: str) -> str:
     if contains_any(text, ["agentur", "marketing", "seo"]):
         return "agentur"
 
+    if contains_any(text, ["motorrad", "bike", "werkstatt"]):
+        return "kfz"
+
     return "default"
 
 
 # =========================================================
-# NEEDS DETECTION
-# =========================================================
-
-def detect_needs(text: str) -> list:
-
-    needs = []
-
-    if contains_any(text, ["seo", "google", "ranking"]):
-        needs.append("seo")
-
-    if contains_any(text, ["text", "content"]):
-        needs.append("content")
-
-    return needs
-
-
-# =========================================================
-# SCORE (einfacher Lead Score)
+# SCORE
 # =========================================================
 
 def calculate_score(text: str) -> int:
@@ -79,7 +113,7 @@ def calculate_score(text: str) -> int:
     if contains_any(text, ["dringend", "sofort"]):
         score += 20
 
-    if contains_any(text, ["angebot", "kosten"]):
+    if contains_any(text, ["angebot", "kosten", "preis"]):
         score += 10
 
     if len(text) > 100:
@@ -89,19 +123,17 @@ def calculate_score(text: str) -> int:
 
 
 # =========================================================
-# MAIN ENTRYPOINT (🔥 WICHTIG!)
+# MAIN ENTRYPOINT
 # =========================================================
 
 def analyze_lead(lead):
-    """
-    Zentrale Analysefunktion für das gesamte System
-    """
 
     text = normalize_text(lead.message)
 
-    project = detect_project(text)
-    industry = detect_industry(text)
+    # 🔥 Reihenfolge wichtig!
     needs = detect_needs(text)
+    project = detect_project(text, needs)
+    industry = detect_industry(text)
     score = calculate_score(text)
 
     result = {
@@ -121,12 +153,10 @@ def analyze_lead(lead):
 
     return result
 
+
 # =========================================================
-# BACKWARD COMPATIBILITY (WICHTIG!)
+# BACKWARD COMPATIBILITY
 # =========================================================
 
 def analyze_lead_v2(lead):
-    """
-    Alias für alte Importe – leitet auf analyze_lead weiter
-    """
     return analyze_lead(lead)

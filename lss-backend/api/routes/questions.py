@@ -1,5 +1,5 @@
 # =========================================================
-# QUESTIONS ROUTES (MATCHES YOUR DB)
+# QUESTIONS ROUTES (FINAL CLEAN VERSION)
 # =========================================================
 
 from fastapi import APIRouter, Depends, HTTPException
@@ -48,7 +48,7 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
     print(f"📌 Projekt: {project}")
 
     # --------------------------------------------------
-    # 3. FRAGEN LADEN
+    # 3. FRAGEN LADEN (MIT FALLBACK)
     # --------------------------------------------------
 
     rows = db.execute(text("""
@@ -60,6 +60,7 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
         FROM project_questions
         WHERE project_key = :project
            OR project_key = 'general'
+           OR project_key = 'website'
         ORDER BY position
     """), {"project": project}).fetchall()
 
@@ -72,7 +73,7 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
     for r in rows:
         questions.append({
             "id": r.id,
-            "key": r.id,  # 🔥 wichtig für answers
+            "key": str(r.id),  # 🔥 STRING → wichtig für JS
             "question": r.question,
             "type": r.type or "text",
             "options": r.options or []
@@ -81,3 +82,59 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
     print(f"✅ {len(questions)} Fragen geladen")
 
     return questions
+
+
+# =========================================================
+# SAVE ANSWER
+# =========================================================
+
+@router.post("/answers/{lead_id}")
+def save_answer(lead_id: int, data: dict, db: Session = Depends(get_db)):
+
+    print("\n💾 SAVE ANSWER")
+    print("Lead:", lead_id)
+    print("Data:", data)
+    print("DEBUG SAVE:", data)
+    if "question_key" not in data or "answer" not in data:
+        raise HTTPException(status_code=400, detail="Ungültige Daten")
+
+    db.execute(text("""
+        INSERT INTO lead_answers (lead_id, question_key, answer)
+        VALUES (:lead_id, :question_key, :answer)
+        ON CONFLICT (lead_id, question_key)
+        DO UPDATE SET answer = EXCLUDED.answer
+    """), {
+        "lead_id": lead_id,
+        "question_key": int(data.get("question_key") or data.get("key")),
+        "answer": data["answer"]
+    })
+
+    db.commit()
+
+    return {
+        "success": True,
+        "question_key": data["question_key"]
+    }
+
+
+# =========================================================
+# GET ANSWERS FOR LEAD
+# =========================================================
+
+@router.get("/answers/{lead_id}")
+def get_answers(lead_id: int, db: Session = Depends(get_db)):
+
+    rows = db.execute(text("""
+        SELECT question_key, answer
+        FROM lead_answers
+        WHERE lead_id = :lead_id
+    """), {"lead_id": lead_id}).fetchall()
+
+    answers = {}
+
+    for r in rows:
+        answers[str(r.question_key)] = r.answer  # 🔥 STRING → JS kompatibel
+
+    print("📥 ANSWERS LOADED:", answers)
+
+    return answers

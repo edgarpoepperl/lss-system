@@ -77,7 +77,7 @@ def create_offer(
             lead_id=lead.id,
             title=offer_data.get("title", "Angebot"),
             description=offer_data.get("description", lead.message),
-            price=offer_data.get("price", 0)
+            price=offer_data.get("total", 0)
         )
 
         db.add(offer)
@@ -101,7 +101,7 @@ def create_offer(
         "success": True,
         "offer_id": offer.id,
         "price": float(offer.price),
-        "title": offer.title
+        "packages": offer_data.get("packages", [])
     }
 
 
@@ -110,30 +110,18 @@ def create_offer(
 # =========================================================
 
 @router.post("/pdf/{lead_id}")
-def create_offer_pdf(
-    lead_id: int,
-    payload: dict = Body(default={}),
-    db: Session = Depends(get_db)
-):
+def create_offer_pdf(lead_id: int, data: dict, db: Session = Depends(get_db)):
 
     lead = db.query(Lead).filter(Lead.id == lead_id).first()
 
     if not lead:
         raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
-    analysis = analyze_lead(lead)
-    answers = payload.get("answers", {}) or {}
+    answers = data.get("answers", {})
 
-    try:
-        result = generate_offer_with_pdf(
-            lead=lead,
-            analysis=analysis,
-            answers=answers,
-            db=db
-        )
-    except Exception as e:
-        print("❌ PDF ERROR:", e)
-        raise HTTPException(status_code=500, detail="PDF Fehler")
+    analysis = analyze_lead(lead)
+
+    result = generate_offer_with_pdf(lead, analysis, answers, db)
 
     return result
 

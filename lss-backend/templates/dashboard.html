@@ -2,9 +2,9 @@
 
 <h2>Leads</h2>
 
-<!-- =========================================================
-     LEAD TABLE
-     ========================================================= -->
+<!-- ========================================================= -->
+<!-- LEAD LIST -->
+<!-- ========================================================= -->
 
 <div id="pipelineSection" class="lead-table">
   <!-- HEADER -->
@@ -20,38 +20,58 @@
   <div id="leadTableBody"></div>
 </div>
 
-<!-- =========================================================
-     MODAL (EINMAL, SAUBER)
-     ========================================================= -->
+<!-- ========================================================= -->
+<!-- MODAL -->
+<!-- ========================================================= -->
 
 <div id="leadModal" class="modal hidden">
   <div class="modal-content">
     <!-- HEADER -->
     <div class="modal-header">
       <h3>Lead Details</h3>
-      <button id="closeModal">✕</button>
+      <button id="closeModal" class="modal-close">✕</button>
     </div>
-
-    <hr />
 
     <!-- BODY -->
     <div class="modal-body">
-      <p><b>Name:</b> <span id="modalName"></span></p>
-      <p><b>Email:</b> <span id="modalEmail"></span></p>
-      <p><b>Telefon:</b> <span id="modalPhone"></span></p>
-      <p><b>Score:</b> <span id="modalScore"></span></p>
+      <!-- BASIC INFO -->
+      <div class="modal-section">
+        <p><b>Name:</b> <span id="modalName"></span></p>
+        <p><b>Email:</b> <span id="modalEmail"></span></p>
+        <p><b>Telefon:</b> <span id="modalPhone"></span></p>
+        <p><b>Score:</b> <span id="modalScore"></span></p>
+      </div>
 
-      <p><b>Nachricht:</b></p>
-      <div id="modalMessage" class="modal-message"></div>
+      <!-- MESSAGE -->
+      <div class="modal-section">
+        <p><b>Anfrage:</b></p>
+        <div id="modalMessage" class="modal-message"></div>
+      </div>
 
-      <!-- 🔥 BUTTON -->
-      <button id="prepareOfferBtn" style="margin-top: 15px">Angebot vorbereiten</button>
-      <div id="questionContainer" style="margin-top:15px;"></div>
+      <!-- CTA -->
+      <button id="prepareOfferBtn" class="btn-primary">Angebot vorbereiten</button>
 
-      <!-- Ergebnis -->
-      <div id="offerResult" style="margin-top: 15px"></div>
+      <!-- QUESTIONS -->
+      <div id="questionContainer" class="modal-section"></div>
+
+      <!-- 🔥 FINAL OFFER PREVIEW -->
+      <div id="offerPreview" class="offer-preview"></div>
+
+      <!-- ACTIONS -->
+      <div class="modal-actions">
+        <button id="createOfferBtn" class="btn-primary">Angebot erstellen</button>
+
+        <button id="createPdfBtn" class="btn-secondary">PDF erstellen</button>
+      </div>
+
+      <!-- RESULT -->
+      <div id="offerResult"></div>
     </div>
   </div>
 </div>
 
-{% endblock %} {% block scripts %} {{ super() }} {% endblock %}
+{% endblock %} {% block scripts %} {{ super() }}
+
+<script src="/static/js/dashboard/init.js"></script>
+
+{% endblock %}

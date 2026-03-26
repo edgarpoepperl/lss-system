@@ -1,5 +1,5 @@
 # =========================================================
-# CONTEXT BUILDER (NEXT LEVEL – FIXED)
+# CONTEXT BUILDER (FINAL – ANSWER DRIVEN)
 # =========================================================
 
 from engines.request_type_engine import detect_request_type
@@ -7,19 +7,12 @@ from database.models import CompanyProfile
 
 
 # =========================================================
-# SAFE HELPERS
+# HELPERS
 # =========================================================
 
 def safe_int(value, default=1):
     try:
         return int(value)
-    except:
-        return default
-
-
-def safe_float(value, default=1.0):
-    try:
-        return float(value)
     except:
         return default
 
@@ -41,6 +34,13 @@ def safe_str(value, default=""):
         return default
 
 
+def get_answer(answers, key, default=None):
+    val = answers.get(str(key))
+    if val in [None, ""]:
+        return default
+    return val
+
+
 # =========================================================
 # MAIN BUILDER
 # =========================================================
@@ -57,111 +57,76 @@ def build_context(analysis: dict, answers: dict, db=None):
     context = {}
 
     # ==================================================
-    # 1. PROJEKT
+    # 1. PROJECT
     # ==================================================
 
-    project_raw = safe_str(analysis.get("project"), "website").lower()
-
-    if "website" in project_raw:
-        project = "website"
-    else:
-        project = project_raw or "general"
-
+    project = safe_str(analysis.get("project"), "general").lower()
     context["project"] = project
 
     # ==================================================
-    # 2. ANFRAGETYP
+    # 2. MESSAGE / REQUEST TYPE
     # ==================================================
 
-    message = safe_str(analysis.get("message") or answers.get("message"))
-
+    message = safe_str(analysis.get("message"))
     request_type = detect_request_type(message)
 
-    context["request_type"] = request_type
     context["message"] = message
+    context["request_type"] = request_type
 
     # ==================================================
-    # 3. PAGES
+    # 3. CORE ANSWERS (🔥 HIER PASSIERT DIE MAGIE)
     # ==================================================
 
-    pages = (
-        answers.get("pages") or
-        answers.get("q_2") or
-        answers.get("seiten")
-    )
+    # Frage 1 → bestehende Website
+    has_website = get_answer(answers, 1, "Nein")
 
-    pages = safe_int(pages, 1)
+    # Frage 2 → Seitenanzahl
+    pages = safe_int(get_answer(answers, 2, 1), 1)
     pages = max(1, pages)
 
+    # Frage 3 → SEO
+    seo = safe_bool(get_answer(answers, 3, "Nein"))
+
     context["pages"] = pages
+    context["has_website"] = has_website
 
     # ==================================================
-    # 4. LANGUAGES
+    # 4. INDUSTRY
     # ==================================================
 
-    languages = safe_int(answers.get("languages"), 1)
-    context["languages"] = max(1, languages)
+    industry = safe_str(analysis.get("industry"), "default").lower()
+    context["industry"] = industry
 
     # ==================================================
-    # 5. COMPLEXITY
-    # ==================================================
-
-    context["complexity"] = safe_float(
-        answers.get("complexity"), 1.0
-    )
-
-    # ==================================================
-    # 6. INDUSTRY
-    # ==================================================
-
-    industry = (
-        analysis.get("industry") or
-        answers.get("industry") or
-        "default"
-    )
-
-    context["industry"] = safe_str(industry, "default").lower()
-
-    # ==================================================
-    # 7. FEATURES
+    # 5. FEATURES (aus Analyse + Antworten)
     # ==================================================
 
     features = set(analysis.get("needs", []) or [])
 
-    if safe_bool(answers.get("seo") or answers.get("q_3")):
+    if seo:
         features.add("seo")
-
-    if safe_bool(answers.get("content")):
-        features.add("content")
 
     context["features"] = list(features)
 
     # ==================================================
-    # 8. OPTIONS
+    # 6. OPTIONS (später erweiterbar)
     # ==================================================
 
     options = []
 
-    if safe_bool(answers.get("cms")):
-        options.append("cms")
-
-    if safe_bool(answers.get("performance")):
-        options.append("performance")
-
     context["options"] = options
 
     # ==================================================
-    # 9. META
+    # 7. REQUEST TYPE OVERRIDE (durch Antworten)
     # ==================================================
 
-    context["meta"] = {
-        "has_website": safe_bool(answers.get("has_website")),
-        "budget": answers.get("budget"),
-        "timeline": answers.get("timeline")
-    }
+    if has_website == "Ja":
+        context["request_type"] = "optimization"
+    else:
+        context["request_type"] = "project"
 
     # ==================================================
-    # 10. COMPANY PROFILE (AUS DB)
+    # 8. COMPANY PROFILE
     # ==================================================
 
     company_data = None
@@ -201,33 +166,8 @@ def build_context(analysis: dict, answers: dict, db=None):
     print("→ Pages:", context["pages"])
     print("→ Industry:", context["industry"])
     print("→ Features:", context["features"])
-    print("→ Options:", context["options"])
-    print("→ Company:", context["company"])
+    print("→ Answers:", answers)
 
     print("==============================\n")
 
     return context
-
-
-# =========================================================
-# TEST MODE
-# =========================================================
-
-if __name__ == "__main__":
-
-    analysis = {
-        "project": "website",
-        "industry": "handwerk",
-        "message": "Ich brauche eine neue Website"
-    }
-
-    answers = {
-        "pages": 5,
-        "seo": True,
-        "cms": True
-    }
-
-    context = build_context(analysis, answers)
-
-    print("\n🔥 FINAL CONTEXT:")
-    print(context)

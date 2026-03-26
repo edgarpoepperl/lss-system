@@ -4,6 +4,7 @@
 
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
+from api.routes.pricing import router as pricing_router
 import logging
 
 # Datenbank
@@ -97,7 +98,7 @@ app.include_router(upload.router)
 app.include_router(rules.router)
 
 # Pricing API
-app.include_router(pricing_router, prefix="/api")
+app.include_router(pricing_router)
 
 
 # =========================================================

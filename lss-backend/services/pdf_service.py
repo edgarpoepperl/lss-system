@@ -1,5 +1,5 @@
 # =========================================================
-# PDF SERVICE (NEU – VERKAUFSORIENTIERT)
+# PDF SERVICE (FINAL – STABIL + VERKAUFSSTARK)
 # =========================================================
 
 from reportlab.platypus import (
@@ -18,11 +18,19 @@ from datetime import datetime
 # FORMAT €
 # =========================================================
 
-def format_price(value: float) -> str:
+def format_price(value):
     try:
-        return f"{value:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
+        return f"{float(value):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".") + " €"
     except:
         return "0,00 €"
+
+
+# =========================================================
+# SAFE GET
+# =========================================================
+
+def safe_list(value):
+    return value if isinstance(value, list) else []
 
 
 # =========================================================
@@ -34,14 +42,14 @@ def generate_offer_pdf(offer, company=None, meta=None, filename="angebot.pdf"):
     company = company or {}
     meta = meta or {}
 
-    meta.setdefault("date", datetime.now().strftime("%d.%m.%Y"))
-    meta.setdefault("title", "Angebot")
-    meta.setdefault("customer_name", "Unbekannt")
-
-    doc = SimpleDocTemplate(filename)
     styles = getSampleStyleSheet()
+    doc = SimpleDocTemplate(filename)
 
     elements = []
+
+    meta.setdefault("date", datetime.now().strftime("%d.%m.%Y"))
+    meta.setdefault("title", "Individuelles Angebot")
+    meta.setdefault("customer_name", "Unbekannt")
 
     # =========================================================
     # HEADER
@@ -53,63 +61,50 @@ def generate_offer_pdf(offer, company=None, meta=None, filename="angebot.pdf"):
 
     elements.append(Paragraph(f"Kunde: {meta.get('customer_name')}", styles["Normal"]))
     elements.append(Paragraph(f"Datum: {meta.get('date')}", styles["Normal"]))
-    elements.append(Spacer(1, 12))
-
-    elements.append(Paragraph(f"<b>{meta.get('title')}</b>", styles["Title"]))
     elements.append(Spacer(1, 16))
 
-    # =========================================================
-    # EINSTIEG (🔥 VERKAUF!)
-    # =========================================================
-
-    if offer.get("intro"):
-        elements.append(Paragraph("<b>Ihr Projekt</b>", styles["Heading2"]))
-        elements.append(Spacer(1, 8))
-        elements.append(Paragraph(offer["intro"], styles["Normal"]))
-        elements.append(Spacer(1, 16))
+    elements.append(Paragraph(f"<b>{meta.get('title')}</b>", styles["Title"]))
+    elements.append(Spacer(1, 20))
 
     # =========================================================
-    # ZIELE
+    # INTRO (falls vorhanden)
     # =========================================================
 
-    goals = offer.get("goals", [])
-
-    if goals:
-        elements.append(Paragraph("<b>Ziel des Projekts</b>", styles["Heading2"]))
+    if offer.get("text"):
+        elements.append(Paragraph("<b>Projektbeschreibung</b>", styles["Heading2"]))
         elements.append(Spacer(1, 8))
 
-        for g in goals:
-            elements.append(Paragraph(f"• {g}", styles["Normal"]))
+        for line in offer["text"].split("\n"):
+            if line.strip():
+                elements.append(Paragraph(line, styles["Normal"]))
+                elements.append(Spacer(1, 6))
 
         elements.append(Spacer(1, 16))
 
     # =========================================================
-    # LEISTUNGEN (TABELLE)
+    # BREAKDOWN (🔥 WICHTIG!)
     # =========================================================
 
-    positions = offer.get("positions", [])
+    breakdown = safe_list(offer.get("breakdown"))
 
-    if positions:
-        elements.append(Paragraph("<b>Leistungsübersicht</b>", styles["Heading2"]))
+    if breakdown:
+        elements.append(Paragraph("<b>Preisaufbau</b>", styles["Heading2"]))
         elements.append(Spacer(1, 8))
 
-        table_data = [["Leistung", "Details", "Preis"]]
+        table_data = [["Leistung", "Preis"]]
 
-        for p in positions:
+        for b in breakdown:
             table_data.append([
-                p.get("title", ""),
-                p.get("description", ""),
-                format_price(p.get("price", 0))
+                str(b.get("name", "")),
+                format_price(b.get("price", 0))
             ])
 
-        table = Table(table_data, colWidths=[180, 220, 80])
+        table = Table(table_data, colWidths=[300, 100])
 
         table.setStyle(TableStyle([
             ("BACKGROUND", (0, 0), (-1, 0), colors.grey),
             ("TEXTCOLOR", (0, 0), (-1, 0), colors.white),
-
             ("GRID", (0, 0), (-1, -1), 0.5, colors.grey),
-
             ("FONTNAME", (0, 0), (-1, 0), "Helvetica-Bold"),
         ]))
 
@@ -117,61 +112,57 @@ def generate_offer_pdf(offer, company=None, meta=None, filename="angebot.pdf"):
         elements.append(Spacer(1, 16))
 
     # =========================================================
-    # PAKETE (🔥 ENTSCHEIDUNGSHILFE)
+    # ERKLÄRUNGEN (🔥 SALES!)
     # =========================================================
 
-    packages = offer.get("packages", [])
+    explanations = safe_list(offer.get("explanations"))
+
+    if explanations:
+        elements.append(Paragraph("<b>Warum diese Leistungen sinnvoll sind</b>", styles["Heading2"]))
+        elements.append(Spacer(1, 8))
+
+        for e in explanations:
+            elements.append(Paragraph(f"<b>{e.get('name','')}</b>", styles["Normal"]))
+            elements.append(Paragraph(e.get("explanation", ""), styles["Normal"]))
+            elements.append(Paragraph(f"<i>{e.get('benefit','')}</i>", styles["Normal"]))
+            elements.append(Spacer(1, 10))
+
+    # =========================================================
+    # PAKETE
+    # =========================================================
+
+    packages = safe_list(offer.get("packages"))
 
     if packages:
         elements.append(Paragraph("<b>Empfohlene Pakete</b>", styles["Heading2"]))
-        elements.append(Spacer(1, 12))
+        elements.append(Spacer(1, 10))
 
-        for pkg in packages:
+        for p in packages:
+            label = p.get("name", "")
 
-            name = pkg.get("name", "")
-            price = format_price(pkg.get("price", 0))
-            desc = pkg.get("description", "")
-            features = pkg.get("features", [])
-
-            label = name
-            if pkg.get("recommended"):
+            if p.get("recommended"):
                 label += " (Empfohlen)"
 
             elements.append(Paragraph(f"<b>{label}</b>", styles["Heading3"]))
-            elements.append(Paragraph(desc, styles["Normal"]))
-            elements.append(Paragraph(f"<b>{price}</b>", styles["Normal"]))
+            elements.append(Paragraph(p.get("description", ""), styles["Normal"]))
+            elements.append(Paragraph(format_price(p.get("price", 0)), styles["Normal"]))
 
-            for f in features:
+            for f in p.get("features", []):
                 elements.append(Paragraph(f"• {f}", styles["Normal"]))
 
             elements.append(Spacer(1, 12))
 
     # =========================================================
-    # EINWÄNDE (🔥 CLOSING BOOSTER)
-    # =========================================================
-
-    objections = offer.get("objections", [])
-
-    if objections:
-        elements.append(Paragraph("<b>Häufige Fragen</b>", styles["Heading2"]))
-        elements.append(Spacer(1, 8))
-
-        for o in objections:
-            elements.append(Paragraph(f"<b>{o['title']}</b>", styles["Normal"]))
-            elements.append(Paragraph(o["text"], styles["Normal"]))
-            elements.append(Spacer(1, 8))
-
-    # =========================================================
     # GESAMTPREIS
     # =========================================================
 
-    total = format_price(offer.get("total", 0))
+    total = format_price(offer.get("price", offer.get("total", 0)))
 
-    elements.append(Spacer(1, 16))
+    elements.append(Spacer(1, 20))
     elements.append(Paragraph(f"<b>Gesamtpreis: {total}</b>", styles["Heading2"]))
 
     # =========================================================
-    # ABSCHLUSS (🔥 CALL TO ACTION)
+    # CTA (ABSCHLUSS)
     # =========================================================
 
     elements.append(Spacer(1, 16))
@@ -186,5 +177,7 @@ def generate_offer_pdf(offer, company=None, meta=None, filename="angebot.pdf"):
     # =========================================================
 
     doc.build(elements)
+
+    print(f"📄 PDF erstellt: {filename}")
 
     return filename
