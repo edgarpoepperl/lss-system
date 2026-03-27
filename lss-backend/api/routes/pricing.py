@@ -1,5 +1,5 @@
 # =========================================================
-# PRICING ROUTES
+# PRICING ROUTES (FIXED & CLEAN)
 # =========================================================
 
 from fastapi import APIRouter, Depends, HTTPException, Body
@@ -14,7 +14,6 @@ from services.context_builder import build_context
 from engines.decision_engine import decide_items
 from engines.pricing_engine import calculate_price
 from engines.explanation_engine import explain_items
-from engines.catalog_engine import load_catalog_items
 
 router = APIRouter(prefix="/pricing", tags=["pricing"])
 
@@ -48,14 +47,17 @@ def preview_offer(
     # --------------------------------------------------
 
     answers = payload.get("answers", {}) or {}
-
     print("📝 ANSWERS:", answers)
 
     # --------------------------------------------------
     # 3. ANALYSIS
     # --------------------------------------------------
 
-    analysis = analyze_lead(lead)
+    analysis = analyze_lead(
+        data=lead.message,
+        lead=lead,
+        db=db
+    )
 
     # --------------------------------------------------
     # 4. CONTEXT
@@ -64,27 +66,26 @@ def preview_offer(
     context = build_context(analysis, answers, db)
 
     # --------------------------------------------------
-    # 5. DECISION
+    # 5. DECISION (NUR EINMAL!)
     # --------------------------------------------------
 
-    result = decide_items(context, db)
+    result = decide_items(context, lead, db)
 
     if isinstance(result, tuple):
-        items = result[0]
+        items, _ = result
     else:
         items = result
 
     print("🧠 ITEMS:", items)
 
     # --------------------------------------------------
-    # 6. PRICING
+    # 6. PRICING (🔥 DIREKT MIT ITEMS!)
     # --------------------------------------------------
 
-    item_keys, _ = decide_items(context, db)
+    total, breakdown = calculate_price(items, context, db)
 
-    catalog_items = load_catalog_items(item_keys, db)
+    print("💰 PREVIEW TOTAL:", total)
 
-    total, breakdown = calculate_price(catalog_items, context, db)
     # --------------------------------------------------
     # 7. EXPLANATION
     # --------------------------------------------------

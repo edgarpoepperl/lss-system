@@ -9,7 +9,7 @@ from sqlalchemy import text
 from database.session import get_db
 from database.models import Lead
 
-from services.lead_analysis_v2 import analyze_lead_v2
+from services.lead_analysis_v2 import analyze_lead
 from services.context_builder import build_context
 from services.question_engine import load_project_questions
 
@@ -37,12 +37,15 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail="Lead nicht gefunden")
 
     # --------------------------------------------------
-    # 2. ANALYSE
+    # 2. ANALYSE (FIXED)
     # --------------------------------------------------
 
     try:
-        analysis = analyze_lead_v2(lead.message)
-
+        analysis = analyze_lead_v2(
+            data=lead.message,
+            lead=lead,
+            db=db
+        )
     except Exception as e:
         print("❌ Analyse Fehler:", e)
         analysis = {
@@ -74,20 +77,21 @@ def get_questions(lead_id: int, db: Session = Depends(get_db)):
     print("📥 ANSWERS:", answers)
 
     # --------------------------------------------------
-    # 4. CONTEXT BAUEN (🔥 KEY STEP)
+    # 4. CONTEXT BAUEN
     # --------------------------------------------------
 
     context = build_context(analysis, answers, db)
 
     # --------------------------------------------------
-    # 5. QUESTIONS ENGINE (SMART + FILTER)
+    # 5. QUESTIONS ENGINE (FIXED)
     # --------------------------------------------------
 
     questions = load_project_questions(
         project=project,
         industry=industry,
         db=db,
-        context=context
+        context=context,
+        lead=lead   # 🔥 WICHTIG
     )
 
     print(f"✅ {len(questions)} Fragen geladen")
@@ -106,7 +110,7 @@ def save_answer(lead_id: int, data: dict, db: Session = Depends(get_db)):
     print("Lead:", lead_id)
     print("Data:", data)
 
-    if "question_key" not in data or "answer" not in data:
+    if "question_key" not in data and "key" not in data:
         raise HTTPException(status_code=400, detail="Ungültige Daten")
 
     db.execute(text("""
@@ -124,7 +128,7 @@ def save_answer(lead_id: int, data: dict, db: Session = Depends(get_db)):
 
     return {
         "success": True,
-        "question_key": data["question_key"]
+        "question_key": data.get("question_key") or data.get("key")
     }
 
 

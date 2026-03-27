@@ -13,7 +13,8 @@ def build_offer(
 ):
 
     print("\n🧠 OFFER ENGINE START")
-
+    if hasattr(lead, "current_engine"):
+        lead.current_engine = "offer_engine"
     upsells = upsells or []
     explanations = explanations or []
     packages = packages or []

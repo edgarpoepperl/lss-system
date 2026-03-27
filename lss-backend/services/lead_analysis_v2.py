@@ -1,162 +1,94 @@
 # =========================================================
-# LEAD ANALYSIS V2 (SYSTEM READY)
+# LEAD ANALYSIS V2 (RULE-BASED CORE – ERWEITERBAR)
 # =========================================================
+print("🔥 ANALYSIS V2 AKTIV")
+def analyze_lead(data: str, lead=None, db=None):
 
+    print("\n🧠 LEAD ANALYSIS START")
 
-# =========================================================
-# HELPER
-# =========================================================
+    text = (data or "").lower()
 
-def normalize_text(text: str) -> str:
-    if not text:
-        return ""
-    return text.lower().strip()
-
-
-def contains_any(text: str, keywords: list) -> bool:
-    return any(k in text for k in keywords)
-
-
-# =========================================================
-# NEEDS DETECTION (DETAILS)
-# =========================================================
-
-def detect_needs(text: str) -> list:
-
+    project = "general"
+    industry = "default"
     needs = []
 
-    if contains_any(text, ["seo", "google", "ranking", "sichtbarkeit"]):
-        needs.append("seo")
+    # ==================================================
+    # 1. PROJEKTTYP ERKENNEN
+    # ==================================================
 
-    if contains_any(text, ["text", "content", "blog"]):
-        needs.append("content")
+    if any(k in text for k in ["website", "webseite", "homepage"]):
+        project = "website"
 
-    if contains_any(text, ["design", "layout", "ui"]):
-        needs.append("design")
+    if any(k in text for k in ["landingpage", "landing page"]):
+        project = "website"
+        needs.append("landingpage")
 
-    if contains_any(text, ["shop", "onlineshop", "ecommerce"]):
+    if any(k in text for k in ["shop", "onlineshop", "ecommerce"]):
+        project = "website"
         needs.append("shop")
 
-    return needs
+    # ==================================================
+    # 2. MARKETING / SEO
+    # ==================================================
 
+    if any(k in text for k in ["seo", "google", "ranking", "sichtbarkeit"]):
+        project = "website"
+        needs.append("seo")
 
-# =========================================================
-# PROJECT DETECTION (ÜBERGEORDNET!)
-# =========================================================
+    if any(k in text for k in ["content", "texte", "blog"]):
+        needs.append("content")
 
-def detect_project(text: str, needs: list) -> str:
+    # ==================================================
+    # 3. REPARATUR / SERVICE (HANDWERK)
+    # ==================================================
 
-    # --------------------------------------------------
-    # 1. DIREKTE ERKENNUNG
-    # --------------------------------------------------
+    if any(k in text for k in ["kaputt", "defekt", "reparatur", "problem"]):
+        project = "service"
+        needs.append("repair")
 
-    if contains_any(text, ["website", "webseite", "homepage"]):
-        return "website"
+    # Motorrad (dein Testfall)
+    if any(k in text for k in ["motor", "motorrad", "kurbelwelle"]):
+        project = "service"
+        industry = "motorrad"
+        needs.append("diagnose")
 
-    if contains_any(text, ["shop", "onlineshop", "ecommerce"]):
-        return "ecommerce"
+    # ==================================================
+    # 4. BÄCKEREI / PRODUKTION (Testfall)
+    # ==================================================
 
-    if contains_any(text, ["motorrad", "bike", "werkstatt"]):
-        return "motorcycle"
+    if any(k in text for k in ["brot", "brötchen", "bäckerei"]):
+        project = "production"
+        industry = "baeckerei"
+        needs.append("produktion")
 
+    # ==================================================
+    # 5. CLEANUP
+    # ==================================================
 
-    # --------------------------------------------------
-    # 2. INDIREKTE ERKENNUNG (🔥 WICHTIG!)
-    # --------------------------------------------------
+    needs = list(set(needs))
 
-    # SEO gehört zu Website
-    if "seo" in needs:
-        return "website"
+    # ==================================================
+    # 6. FALLBACK (WICHTIG!)
+    # ==================================================
 
-    # Content gehört zu Website
-    if "content" in needs:
-        return "website"
+    if project == "general":
+        print("⚠️ Kein klares Projekt erkannt → Fallback aktiv")
 
-    # Design gehört zu Website
-    if "design" in needs:
-        return "website"
+    # ==================================================
+    # DEBUG OUTPUT
+    # ==================================================
 
-
-    # --------------------------------------------------
-    # 3. FALLBACK
-    # --------------------------------------------------
-
-    return "general"
-
-
-# =========================================================
-# INDUSTRY DETECTION
-# =========================================================
-
-def detect_industry(text: str) -> str:
-
-    if contains_any(text, ["dach", "bau", "handwerk", "montage"]):
-        return "handwerk"
-
-    if contains_any(text, ["agentur", "marketing", "seo"]):
-        return "agentur"
-
-    if contains_any(text, ["motorrad", "bike", "werkstatt"]):
-        return "kfz"
-
-    return "default"
-
-
-# =========================================================
-# SCORE
-# =========================================================
-
-def calculate_score(text: str) -> int:
-
-    score = 50
-
-    if contains_any(text, ["dringend", "sofort"]):
-        score += 20
-
-    if contains_any(text, ["angebot", "kosten", "preis"]):
-        score += 10
-
-    if len(text) > 100:
-        score += 10
-
-    return min(score, 100)
-
-
-# =========================================================
-# MAIN ENTRYPOINT
-# =========================================================
-
-def analyze_lead(lead):
-
-    text = normalize_text(lead.message)
-
-    # 🔥 Reihenfolge wichtig!
-    needs = detect_needs(text)
-    project = detect_project(text, needs)
-    industry = detect_industry(text)
-    score = calculate_score(text)
-
-    result = {
-        "project": project,
-        "industry": industry,
-        "needs": needs,
-        "score": score,
-        "message": lead.message
-    }
-
-    # DEBUG
-    print("\n🧠 LEAD ANALYSIS")
+    print("→ Text:", data)
     print("→ Project:", project)
     print("→ Industry:", industry)
     print("→ Needs:", needs)
-    print("→ Score:", score)
+    print("→ Score:", 50)
+    print("==============================\n")
 
-    return result
-
-
-# =========================================================
-# BACKWARD COMPATIBILITY
-# =========================================================
-
-def analyze_lead_v2(lead):
-    return analyze_lead(lead)
+    return {
+        "project": project,
+        "industry": industry,
+        "needs": needs,
+        "score": 50,
+        "message": data
+    }

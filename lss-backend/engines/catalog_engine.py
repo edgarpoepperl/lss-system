@@ -9,7 +9,11 @@ from sqlalchemy import text
 # LOAD ITEMS FROM DB
 # =========================================================
 
-def load_catalog_items(items: list, db):
+def load_catalog_items(context, lead, db):
+
+    lead.current_engine = "catalog_engine"
+    lead.status = "catalog"
+    db.commit()
 
     print("\n📦 CATALOG ENGINE START")
 

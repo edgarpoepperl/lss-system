@@ -57,6 +57,22 @@ class Lead(Base):
     created_at = Column(DateTime, default=datetime.utcnow)
 
     analysis = Column(JSON)
+    
+    status = Column(String, default="lead")
+    current_engine = Column(String, nullable=True)
+    error = Column(String, nullable=True)
+    
+    FLOW_STEPS = [
+    "lead",
+    "analysis",
+    "questions",
+    "decision",
+    "catalog",
+    "pricing",
+    "package",
+    "offer",
+    "pdf"
+]
 
 # =========================================================
 # CATALOG ITEMS

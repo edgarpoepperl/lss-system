@@ -1,10 +1,14 @@
 // =========================================================
 // GLOBAL STATE
 // =========================================================
+document.removeEventListener('input', handleInput);
+document.addEventListener('input', handleInput);
 
-window._leads = [];
-window._activeLead = null;
-window._questions = [];
+const state = {
+  leads: [],
+  activeLead: null,
+  questions: []
+};
 
 // =========================================================
 // INIT
@@ -14,10 +18,93 @@ document.addEventListener('DOMContentLoaded', () => {
   console.log('🚀 INIT START');
 
   loadLeads();
-
-  const closeBtn = document.getElementById('closeModal');
-  if (closeBtn) closeBtn.addEventListener('click', closeModal);
+  bindGlobalEvents();
 });
+
+// =========================================================
+// GLOBAL EVENTS (ZENTRAL!)
+// =========================================================
+
+function bindGlobalEvents() {
+  document.addEventListener('click', handleClick);
+  document.addEventListener('input', handleInput);
+}
+
+// =========================================================
+// CLICK HANDLER (ROBUST)
+// =========================================================
+
+async function handleClick(e) {
+  const target = e.target;
+
+  // DEBUG
+  // console.log('CLICK:', target);
+
+  // =============================
+  // MODAL CLOSE
+  // =============================
+  if (target.closest('#closeModal')) {
+    closeModal();
+    return;
+  }
+
+  // =============================
+  // LEAD CLICK
+  // =============================
+  const row = target.closest('.lead-row');
+  if (row && row.dataset.id) {
+    const lead = state.leads.find((l) => String(l.id) === row.dataset.id);
+    if (lead) openModal(lead);
+    return;
+  }
+
+  // =============================
+  // LOAD QUESTIONS
+  // =============================
+  if (target.closest('#prepareOfferBtn')) {
+    await loadQuestions();
+    return;
+  }
+
+  // =============================
+  // CREATE OFFER
+  // =============================
+  if (target.closest('.btn-create-offer')) {
+    await createOffer();
+    return;
+  }
+
+  // =============================
+  // CREATE PDF
+  // =============================
+  if (target.closest('.btn-create-pdf')) {
+    await createPDF();
+    return;
+  }
+
+  // =============================
+  // SAVE ITEM (ADMIN)
+  // =============================
+  const saveBtn = target.closest('.save-item');
+  if (saveBtn) {
+    await saveCatalogItem(saveBtn);
+    return;
+  }
+}
+
+// =========================================================
+// INPUT HANDLER (LIVE PREVIEW)
+// =========================================================
+
+let previewTimeout;
+
+function handleInput(e) {
+  if (!e.target.classList.contains('question-input')) return;
+
+  clearTimeout(previewTimeout);
+
+  previewTimeout = setTimeout(runPreview, 400);
+}
 
 // =========================================================
 // LOAD LEADS
@@ -28,8 +115,10 @@ async function loadLeads() {
     const res = await fetch('/leads');
     const leads = await res.json();
 
-    window._leads = leads;
+    state.leads = leads;
     renderLeads(leads);
+
+    console.log('✅ Leads geladen:', leads.length);
   } catch (err) {
     console.error('❌ LOAD ERROR:', err);
   }
@@ -55,7 +144,7 @@ function renderLeads(leads) {
       <div>${lead.name || '-'}</div>
       <div>${truncate(lead.message)}</div>
       <div>${lead.email || '-'}</div>
-      <div>-</div>
+      <div>${lead.status || '-'}</div>
     `;
 
     container.appendChild(row);
@@ -63,177 +152,158 @@ function renderLeads(leads) {
 }
 
 // =========================================================
-// GLOBAL CLICK HANDLER
+// MODAL
 // =========================================================
 
-document.addEventListener('click', async (e) => {
-  // =====================================================
-  // SAVE CATALOG ITEM (🔥 FIXED)
-  // =====================================================
+function openModal(lead) {
+  state.activeLead = lead;
 
-  const saveBtn = e.target.closest('.save-item');
-  if (saveBtn) {
-    const id = saveBtn.dataset.id;
-    const inputs = document.querySelectorAll(`[data-id="${id}"][data-field]`);
+  document.getElementById('modalName').textContent = lead.name || '-';
+  document.getElementById('modalEmail').textContent = lead.email || '-';
+  document.getElementById('modalPhone').textContent = lead.phone || '-';
+  document.getElementById('modalMessage').textContent = lead.message || '-';
+  document.getElementById('modalScore').textContent = lead.score ?? '-';
 
-    const formData = new FormData();
-    formData.append('id', id);
+  clearModal();
 
-    inputs.forEach((input) => {
-      const field = input.dataset.field;
-      if (!field) return;
+  document.getElementById('leadModal').classList.remove('hidden');
+}
 
-      formData.append(field, input.value);
+function closeModal() {
+  document.getElementById('leadModal').classList.add('hidden');
+}
+
+function clearModal() {
+  document.getElementById('questionContainer').innerHTML = '';
+  document.getElementById('offerPreview').innerHTML = '';
+  document.getElementById('offerResult').innerHTML = '';
+}
+
+// =========================================================
+// QUESTIONS
+// =========================================================
+
+async function loadQuestions() {
+  const lead = state.activeLead;
+  if (!lead) return;
+
+  try {
+    const res = await fetch(`/questions/${lead.id}`);
+    const questions = await res.json();
+
+    state.questions = questions;
+    renderQuestions(questions);
+  } catch (err) {
+    console.error('❌ QUESTION ERROR:', err);
+  }
+}
+
+function renderQuestions(questions) {
+  const container = document.getElementById('questionContainer');
+  if (!container) return;
+
+  container.innerHTML = '<h4>Details benötigt:</h4>';
+
+  questions.forEach((q) => {
+    const div = document.createElement('div');
+
+    div.innerHTML = `
+      <label>${q.question}</label><br>
+      <input class="question-input" data-key="${q.key}" /><br>
+    `;
+
+    container.appendChild(div);
+  });
+
+  container.innerHTML += `
+    <button class="btn-create-offer">Angebot erstellen</button>
+    <button class="btn-create-pdf">PDF erstellen</button>
+  `;
+}
+
+// =========================================================
+// OFFER
+// =========================================================
+
+async function createOffer() {
+  const lead = state.activeLead;
+  if (!lead) return;
+
+  const answers = collectAnswers();
+
+  console.log('🔥 OFFER START');
+
+  try {
+    const res = await fetch(`/offers/create/${lead.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
     });
 
-    console.log('💾 FORM DATA:', [...formData.entries()]);
-
-    try {
-      const res = await fetch('/admin/catalog/update-item', {
-        method: 'POST',
-        body: formData
-      });
-
-      if (!res.ok) throw new Error('Server Fehler');
-
-      saveBtn.innerText = '✅';
-
-      setTimeout(() => {
-        saveBtn.innerText = '💾';
-      }, 1000);
-    } catch (err) {
-      console.error('❌ SAVE ERROR:', err);
-      alert('Speichern fehlgeschlagen');
-    }
-
-    return;
+    const data = await res.json();
+    renderFinalOffer(data);
+  } catch (err) {
+    console.error('❌ OFFER ERROR:', err);
   }
-
-  // =====================================================
-  // LEAD CLICK
-  // =====================================================
-
-  const row = e.target.closest('.lead-row');
-
-  if (row && row.dataset.id) {
-    const lead = window._leads.find((l) => String(l.id) === row.dataset.id);
-    if (lead) openModal(lead);
-    return;
-  }
-
-  // =====================================================
-  // LOAD QUESTIONS
-  // =====================================================
-
-  if (e.target.id === 'prepareOfferBtn') {
-    const lead = window._activeLead;
-    if (!lead) return;
-
-    try {
-      const res = await fetch(`/questions/${lead.id}`);
-      const questions = await res.json();
-
-      window._questions = questions;
-      renderQuestions(questions);
-    } catch (err) {
-      console.error('❌ QUESTION ERROR:', err);
-    }
-
-    return;
-  }
-
-  // =====================================================
-  // CREATE OFFER
-  // =====================================================
-
-  if (e.target.id === 'createOfferBtn') {
-    const lead = window._activeLead;
-    if (!lead) return;
-
-    const answers = collectAnswers();
-
-    try {
-      const res = await fetch(`/offers/create/${lead.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers })
-      });
-
-      const data = await res.json();
-      renderFinalOffer(data);
-    } catch (err) {
-      console.error('❌ OFFER ERROR:', err);
-    }
-
-    return;
-  }
-
-  // =====================================================
-  // CREATE PDF
-  // =====================================================
-
-  if (e.target.id === 'createPdfBtn') {
-    const lead = window._activeLead;
-    if (!lead) return;
-
-    const answers = collectAnswers();
-
-    try {
-      const res = await fetch(`/pdf/${lead.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers })
-      });
-      console.log('PDF CALL:', `/pdf/${lead.id}`);
-      const data = await res.json();
-
-      document.getElementById('offerResult').innerHTML = `
-        <div style="padding:10px; background:#e6ffe6;">
-          <b>PDF erstellt</b><br>
-          <a href="/${data.pdf}" target="_blank">📄 Öffnen</a>
-        </div>
-      `;
-    } catch (err) {
-      console.error('❌ PDF ERROR:', err);
-    }
-
-    return;
-  }
-});
+}
 
 // =========================================================
-// LIVE PREVIEW
+// PDF
 // =========================================================
 
-let previewTimeout;
+async function createPDF() {
+  const lead = state.activeLead;
+  if (!lead) return;
 
-document.addEventListener('input', (e) => {
-  if (!e.target.classList.contains('question-input')) return;
+  const answers = collectAnswers();
 
-  clearTimeout(previewTimeout);
+  console.log('🔥 PDF START');
 
-  previewTimeout = setTimeout(async () => {
-    const lead = window._activeLead;
-    if (!lead) return;
+  try {
+    const res = await fetch(`/offers/pdf/${lead.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
+    });
 
-    const answers = collectAnswers();
+    const data = await res.json();
 
-    try {
-      const res = await fetch(`/pricing/preview/${lead.id}`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ answers })
-      });
+    document.getElementById('offerResult').innerHTML = `
+      <div style="padding:10px; background:#e6ffe6;">
+        <b>PDF erstellt</b><br>
+        <a href="/${data.pdf}" target="_blank">📄 Öffnen</a>
+      </div>
+    `;
+  } catch (err) {
+    console.error('❌ PDF ERROR:', err);
+  }
+}
 
-      if (!res.ok) return;
+// =========================================================
+// PREVIEW
+// =========================================================
 
-      const data = await res.json();
-      updatePreview(data);
-    } catch (err) {
-      console.warn('⚠️ PREVIEW FAIL:', err);
-    }
-  }, 500); // wartet 0.5s nach letzter Eingabe
-});
+async function runPreview() {
+  const lead = state.activeLead;
+  if (!lead) return;
+
+  const answers = collectAnswers();
+
+  try {
+    const res = await fetch(`/pricing/preview/${lead.id}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ answers })
+    });
+
+    if (!res.ok) return;
+
+    const data = await res.json();
+    updatePreview(data);
+  } catch (err) {
+    console.warn('⚠️ PREVIEW FAIL:', err);
+  }
+}
 
 // =========================================================
 // ANSWERS
@@ -264,7 +334,6 @@ function updatePreview(data) {
 
   el.innerHTML = `
     <div style="padding:20px; background:#fff; border-radius:8px;">
-
       <h3>Ihr individuelles Angebot</h3>
 
       ${breakdown
@@ -272,16 +341,14 @@ function updatePreview(data) {
           (b) => `
         <div style="display:flex; justify-content:space-between;">
           <span>${formatItem(b.name)}</span>
-          <span>${b.unit_price} € × ${b.quantity} = ${b.price} €</span>
+          <span>${b.price} €</span>
         </div>
       `
         )
         .join('')}
 
       <hr>
-
       <b>Gesamt: ${data.price || 0} €</b>
-
     </div>
   `;
 }
@@ -303,58 +370,44 @@ function renderFinalOffer(data) {
 }
 
 // =========================================================
-// MODAL
+// ADMIN SAVE
 // =========================================================
 
-function openModal(lead) {
-  window._activeLead = lead;
+async function saveCatalogItem(btn) {
+  const id = btn.dataset.id;
+  const inputs = document.querySelectorAll(`[data-id="${id}"][data-field]`);
 
-  document.getElementById('modalName').textContent = lead.name || '-';
-  document.getElementById('modalEmail').textContent = lead.email || '-';
-  document.getElementById('modalPhone').textContent = lead.phone || '-';
-  document.getElementById('modalMessage').textContent = lead.message || '-';
-  document.getElementById('modalScore').textContent = lead.score ?? '-';
+  const formData = new FormData();
+  formData.append('id', id);
 
-  document.getElementById('questionContainer').innerHTML = '';
-  document.getElementById('offerPreview').innerHTML = '';
-  document.getElementById('offerResult').innerHTML = '';
+  inputs.forEach((input) => {
+    const field = input.dataset.field;
+    if (!field) return;
 
-  document.getElementById('leadModal').classList.remove('hidden');
-}
-
-function closeModal() {
-  document.getElementById('leadModal').classList.add('hidden');
-}
-
-// =========================================================
-// QUESTIONS
-// =========================================================
-
-function renderQuestions(questions) {
-  const container = document.getElementById('questionContainer');
-  if (!container) return;
-
-  container.innerHTML = '<h4>Details benötigt:</h4>';
-
-  questions.forEach((q) => {
-    const div = document.createElement('div');
-
-    div.innerHTML = `
-      <label>${q.question}</label><br>
-      <input class="question-input" data-key="${q.key}" /><br>
-    `;
-
-    container.appendChild(div);
+    formData.append(field, input.value);
   });
 
-  container.innerHTML += `
-    <button id="createOfferBtn">Angebot erstellen</button>
-    <button id="createPdfBtn">PDF erstellen</button>
-  `;
+  try {
+    const res = await fetch('/admin/catalog/update-item', {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!res.ok) throw new Error();
+
+    btn.innerText = '✅';
+
+    setTimeout(() => {
+      btn.innerText = '💾';
+    }, 1000);
+  } catch (err) {
+    console.error('❌ SAVE ERROR:', err);
+    alert('Speichern fehlgeschlagen');
+  }
 }
 
 // =========================================================
-// HELPER
+// HELPERS
 // =========================================================
 
 function formatItem(key) {

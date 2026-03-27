@@ -9,7 +9,7 @@ from sqlalchemy import text
 from database.session import get_db
 from database.models import Lead
 
-from services.lead_analysis_v2 import analyze_lead_v2
+from services.lead_analysis_v2 import analyze_lead
 from services.question_engine import load_project_questions
 
 from engines.lead_state_engine import next_state_after_analysis

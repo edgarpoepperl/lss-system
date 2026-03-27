@@ -27,7 +27,7 @@ def safe_key(q):
 # MAIN FUNCTION
 # =========================================================
 
-def load_project_questions(project: str, industry: str, db, context=None):
+def load_project_questions(project: str, industry: str, db, context=None, lead=None):
 
     print("\n==============================")
     print("❓ QUESTION ENGINE START")
@@ -64,7 +64,7 @@ def load_project_questions(project: str, industry: str, db, context=None):
         print(f"📦 Rohfragen: {len(questions)}")
 
         # --------------------------------------------------
-        # 3. FILTER (🔥 CONDITION ENGINE)
+        # 3. FILTER
         # --------------------------------------------------
 
         result = []
@@ -75,14 +75,12 @@ def load_project_questions(project: str, industry: str, db, context=None):
             key = safe_key(q)
             options = safe_options(q.options)
 
-            # 🔥 CONDITION CHECK
             condition = getattr(q, "condition", None)
 
             if condition:
                 if not evaluate_condition(condition, context):
                     continue
 
-            # 🔥 DUPLICATE PROTECTION
             if key in used_keys:
                 continue
 
@@ -100,15 +98,17 @@ def load_project_questions(project: str, industry: str, db, context=None):
         print(f"✅ Nach Filter: {len(result)}")
 
         # --------------------------------------------------
-        # 4. AUTO QUESTIONS (🔥 SYSTEM LERNT)
+        # 4. AUTO QUESTIONS (🔥 FIX)
         # --------------------------------------------------
 
         dynamic_questions = []
 
-        if context:
-            dynamic_questions = generate_dynamic_questions(context, db)
+        if context and lead:
+            try:
+                dynamic_questions = generate_dynamic_questions(context, lead, db)
+            except Exception as e:
+                print("⚠️ Dynamic Question Error:", e)
 
-        # 👉 sauber anhängen (keine Duplikate)
         for q in dynamic_questions:
             if q["key"] not in used_keys:
                 result.append({

@@ -1,119 +1,88 @@
 # =========================================================
-# DECISION ENGINE (HYBRID: CORE + DB)
+# DECISION ENGINE (DB VERSION)
 # =========================================================
 
-from database.models import DecisionRule
-from engines.condition_engine import evaluate_condition
+from sqlalchemy import text
 
 
-def decide_items(context: dict, db):
+def decide_items(context: dict, lead=None, db=None):
 
-    print("\n🧠 DECISION ENGINE (HYBRID)")
+    print("\n🧠 DECISION ENGINE DB START")
 
-    project = context.get("project")
-    industry = context.get("industry")
-    pages = context.get("pages", 1)
-    features = context.get("features", [])
-    has_website = context.get("has_website")
-    request_type = context.get("request_type")
+    project = context.get("project", "general")
+    features = context.get("features", []) or []
+    answers = context.get("answers", {}) or {}
 
-    print("Projekt:", project)
-    print("Industry:", industry)
+    print("→ Project:", project)
+    print("→ Features:", features)
+
+    # --------------------------------------------------
+    # RULES LADEN
+    # --------------------------------------------------
+
+    rows = db.execute(text("""
+        SELECT *
+        FROM decision_rules
+        WHERE project = :project
+        ORDER BY priority ASC
+    """), {"project": project}).fetchall()
 
     items = []
-    rules_used = []
-
-    # ==================================================
-    # 1. CORE LOGIK (IMMER)
-    # ==================================================
-
-    items.append("analysis")
-    items.append("concept")
-
-    rules_used.append("core_analysis")
-    rules_used.append("core_concept")
 
     # --------------------------------------------------
-    # WEBSITE BASIS
+    # REGELN AUSWERTEN
     # --------------------------------------------------
 
-    if project == "website":
+    for r in rows:
 
-        if pages >= 1:
-            items.append("dev_per_page")
-            items.append("design_per_page")
-            rules_used.append("core_pages")
+        condition = (r.condition or "always").strip()
 
-        if has_website != "Ja":
-            items.append("project_base")
-            rules_used.append("core_new_site")
+        add_items = False
 
-    # --------------------------------------------------
-    # FEATURES
-    # --------------------------------------------------
+        # ------------------------------------------
+        # ALWAYS
+        # ------------------------------------------
 
-    if "seo" in features:
-        items.append("seo_setup")
-        rules_used.append("core_seo_setup")
+        if condition == "always":
+            add_items = True
 
-        if pages > 1:
-            items.append("seo_per_page")
-            rules_used.append("core_seo_pages")
+        # ------------------------------------------
+        # FEATURE
+        # ------------------------------------------
 
-    if "content" in features:
-        items.append("content_per_page")
-        rules_used.append("core_content")
+        elif condition.startswith("feature:"):
+            feature = condition.split(":")[1]
+            if feature in features:
+                add_items = True
 
-    # --------------------------------------------------
-    # OPTIMIERUNG
-    # --------------------------------------------------
+        # ------------------------------------------
+        # ANSWER
+        # ------------------------------------------
 
-    if request_type == "optimization":
-        items.append("analysis")
-        rules_used.append("core_optimization")
+        elif condition.startswith("answer:"):
+            try:
+                key, val = condition.split(":")[1].split("=")
+                if answers.get(key) == val:
+                    add_items = True
+            except:
+                pass
 
-    # ==================================================
-    # 2. DB RULES (ERWEITERUNG)
-    # ==================================================
+        # ------------------------------------------
+        # ITEMS HINZUFÜGEN
+        # ------------------------------------------
 
-    db_rules_used = 0
-
-    if db:
-        rules = db.query(DecisionRule).order_by(DecisionRule.priority).all()
-
-        for rule in rules:
-
-            # Projekt-Filter
-            if rule.project and rule.project != project:
-                continue
-
-            # Branchen-Filter
-            if rule.industry and rule.industry != industry:
-                continue
-
-            # Condition prüfen
-            if not evaluate_condition(rule.condition, context):
-                continue
-
-            rule_items = [i.strip() for i in rule.items.split(",")]
-
+        if add_items:
+            rule_items = [i.strip() for i in r.items.split(",") if i.strip()]
             items.extend(rule_items)
 
-            db_rules_used += 1
-            rules_used.append(f"db_rule_{rule.id}")
+            print(f"✔ Regel angewendet: {condition} → {rule_items}")
 
-    # ==================================================
-    # 3. CLEANUP
-    # ==================================================
+    # --------------------------------------------------
+    # DUPLIKATE ENTFERNEN
+    # --------------------------------------------------
 
-    items = list(set(items))  # Duplikate raus
+    items = list(dict.fromkeys(items))
 
     print("🧠 FINAL ITEMS:", items)
 
-    return items, {
-        "rules_used": rules_used,
-        "db_rules_used": db_rules_used,
-        "pages": pages,
-        "features": features,
-        "request_type": request_type
-    }
+    return items, context

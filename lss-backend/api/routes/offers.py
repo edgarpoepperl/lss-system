@@ -4,6 +4,7 @@
 
 from fastapi import APIRouter, HTTPException, Depends, Body
 from sqlalchemy.orm import Session
+from sqlalchemy import text
 
 from database.session import get_db
 from database.models import Lead, Offer
@@ -42,12 +43,22 @@ def create_offer(
 
     print(f"📌 Lead geladen: {lead_id}")
 
+    answers = payload.get("answers", {}) or {}
+
     # --------------------------------------------------
-    # 2. ANALYSE
+    # 2. ANALYSE (🔥 FIX)
     # --------------------------------------------------
 
-    analysis = analyze_lead(lead)
-    answers = payload.get("answers", {}) or {}
+    try:
+        analysis = analyze_lead(
+            data=lead.message,   # 👉 INPUT TEXT
+            lead=lead,           # 👉 TRACKING
+            db=db                # 👉 DB
+        )
+
+    except Exception as e:
+        print("❌ ANALYSE ERROR:", e)
+        raise HTTPException(status_code=500, detail="Analyse fehlgeschlagen")
 
     print("🧠 Analyse:", analysis)
     print("📝 Answers:", answers)
@@ -81,8 +92,29 @@ def create_offer(
         )
 
         db.add(offer)
+        db.flush()  # 🔥 WICHTIG: ID bekommen ohne commit
 
-        # 👉 Status aktualisieren
+        # --------------------------------------------------
+        # 🔥 OFFER ITEMS SPEICHERN
+        # --------------------------------------------------
+
+        breakdown = offer_data.get("breakdown", [])
+
+        for item in breakdown:
+            db.execute(text("""
+                INSERT INTO offer_items 
+                (offer_id, key, name, quantity, unit_price, total_price)
+                VALUES (:offer_id, :key, :name, :quantity, :unit_price, :total_price)
+            """), {
+                "offer_id": offer.id,
+                "key": item.get("key"),
+                "name": item.get("name"),
+                "quantity": item.get("quantity", 1),
+                "unit_price": item.get("unit_price", 0),
+                "total_price": item.get("price", 0)
+            })
+
+        # 👉 Status
         lead.status = "offer"
 
         db.commit()
@@ -119,7 +151,16 @@ def create_offer_pdf(lead_id: int, data: dict, db: Session = Depends(get_db)):
 
     answers = data.get("answers", {})
 
-    analysis = analyze_lead(lead)
+    # 🔥 FIX HIER AUCH
+    try:
+        analysis = analyze_lead(
+            data=lead.message,
+            lead=lead,
+            db=db
+        )
+    except Exception as e:
+        print("❌ ANALYSE ERROR:", e)
+        raise HTTPException(status_code=500, detail="Analyse fehlgeschlagen")
 
     result = generate_offer_with_pdf(lead, analysis, answers, db)
 

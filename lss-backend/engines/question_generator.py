@@ -4,7 +4,11 @@
 
 from database.models import Question, Module
 
-def generate_dynamic_questions(context: dict, db):
+def generate_dynamic_questions(context, lead, db):
+
+    lead.current_engine = "question_engine"
+    lead.status = "questions"
+    db.commit()
 
     print("\n🧠 AUTO QUESTION GENERATOR")
 

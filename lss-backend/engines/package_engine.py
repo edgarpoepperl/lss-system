@@ -2,7 +2,11 @@
 # PACKAGE ENGINE (PSYCHOLOGICAL PRICING)
 # =========================================================
 
-def build_packages(breakdown, total, context):
+def build_packages(breakdown, total, context, lead=None):
+
+    if lead and hasattr(lead, "current_engine"):
+        lead.current_engine = "package_engine"
+        lead.status = "package"
 
     print("\n📦 PACKAGE ENGINE START")
 

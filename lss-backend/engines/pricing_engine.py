@@ -1,21 +1,35 @@
 # =========================================================
-# SMART PRICING ENGINE (FINAL)
+# SMART PRICING ENGINE (FINAL – FIXED)
 # =========================================================
 
 from sqlalchemy import text
 
 
-def calculate_price(items, context, db):
+def calculate_price(items, context, db, lead=None):
+
+    # --------------------------------------------------
+    # ENGINE TRACKING (SAFE)
+    # --------------------------------------------------
+
+    if lead and hasattr(lead, "current_engine"):
+        lead.current_engine = "pricing_engine"
+        lead.status = "pricing"
+        db.commit()
 
     print("\n💰 SMART PRICING ENGINE START")
 
     total = 0
     breakdown = []
 
+    # --------------------------------------------------
+    # CONTEXT SAFE
+    # --------------------------------------------------
+
+    context = context or {}
     pages = int(context.get("pages", 1))
 
     # --------------------------------------------------
-    # FIX: Items können STRINGS sein
+    # ITEMS NORMALISIEREN
     # --------------------------------------------------
 
     item_keys = []
@@ -29,7 +43,7 @@ def calculate_price(items, context, db):
     print("🧠 ITEM KEYS:", item_keys)
 
     # --------------------------------------------------
-    # LOAD PRICES FROM DB
+    # PREISE LADEN
     # --------------------------------------------------
 
     rows = db.execute(text("""
@@ -46,7 +60,7 @@ def calculate_price(items, context, db):
     catalog = {r.key: r for r in rows}
 
     # --------------------------------------------------
-    # CALCULATION
+    # BERECHNUNG
     # --------------------------------------------------
 
     for key in item_keys:
@@ -60,24 +74,19 @@ def calculate_price(items, context, db):
         base_price = float(item.price or 0)
 
         # --------------------------------------------------
-        # 🔥 MENGENLOGIK
+        # MENGENLOGIK
         # --------------------------------------------------
 
         quantity = 1
 
-        if key in ["design_per_page", "dev_per_page", "seo_per_page", "content_page"]:
+        if key in ["design_per_page", "dev_per_page", "seo_per_page", "content_per_page"]:
             quantity = pages
 
-        # später erweiterbar:
-        # if key == "landingpages":
-        #     quantity = context.get("landingpages", 1)
+        # --------------------------------------------------
+        # PREIS
+        # --------------------------------------------------
 
         price = base_price * quantity
-
-        # --------------------------------------------------
-        # SUMME
-        # --------------------------------------------------
-
         total += price
 
         breakdown.append({

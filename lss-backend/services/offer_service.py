@@ -20,6 +20,12 @@ from sqlalchemy import text
 
 def generate_offer(lead, analysis: dict, answers: dict, db):
 
+    db_lead = lead  # 🔥 SAFETY COPY
+
+    db_lead.current_engine = "offer_service"
+    db_lead.status = "offer"
+    db.commit()
+
     print("\n==============================")
     print("🚀 GENERATE OFFER START")
     print("==============================")
@@ -32,10 +38,10 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         context = build_context(analysis, answers, db)
 
         # --------------------------------------------------
-        # 2. DECISION ENGINE → ITEMS
+        # 2. DECISION ENGINE (🔥 FIX)
         # --------------------------------------------------
 
-        result = decide_items(context, db)
+        result = decide_items(context, db_lead, db)
 
         if isinstance(result, tuple):
             items, decision_context = result
@@ -49,7 +55,7 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         # 3. PRICING
         # --------------------------------------------------
 
-        total, breakdown = calculate_price(items, context, db)
+        total, breakdown = calculate_price(items, context, db, db_lead)
 
         print("💰 FINAL PRICE:", total)
 
@@ -57,7 +63,7 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         # 4. PACKAGES
         # --------------------------------------------------
 
-        packages = build_packages(breakdown, total, context)
+        packages = build_packages(breakdown, total, context, db_lead)
 
         # --------------------------------------------------
         # 5. EXPLANATIONS
@@ -66,10 +72,8 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         explanations = explain_items(items, context)
 
         # --------------------------------------------------
-        # 🔥 6. UPSSELLS (JETZT ERST!)
+        # 6. UPSSELLS
         # --------------------------------------------------
-
-        from engines.upsell_engine import build_upsells
 
         upsells = build_upsells(context, items, breakdown)
 
@@ -78,7 +82,7 @@ def generate_offer(lead, analysis: dict, answers: dict, db):
         # --------------------------------------------------
 
         offer = build_offer(
-            lead=lead,
+            lead=db_lead,
             context=context,
             breakdown=breakdown,
             total=total,
@@ -137,11 +141,6 @@ def generate_offer_with_pdf(lead, analysis, answers, db):
 
     generate_offer_pdf(
         offer=offer,
-        company=offer.get("meta", {}),
-        meta={
-            "customer_name": lead.name,
-            "title": "Individuelles Angebot"
-        },
         filename=filename
     )
 
